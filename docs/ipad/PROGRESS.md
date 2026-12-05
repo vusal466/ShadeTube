@@ -1,0 +1,57 @@
+# iPadOS port: progress
+
+One row per task of `docs/ipad/PLAN.md` §5. Status: todo / doing / done / blocked.
+Evidence = CI run URL, test output line, or screenshot artifact name.
+
+| Task | Status | Date | Evidence | Not verified / notes |
+|---|---|---|---|---|
+| P0.1 Fork and branch | todo | | | needs the user's GitHub fork |
+| P0.2 iOS workflow skeleton | todo | | | |
+| P1.1 Dependencies build script | todo | | | |
+| P1.2 Fonts and CA certificates | todo | | | |
+| P2.1 CMake toolchain and switches | todo | | | |
+| P2.2 Module lists | todo | | | |
+| P2.3 App bundle, Info.plist, make-ipa | todo | | | |
+| P3.1 Paths_ios | todo | | | |
+| P3.2 Secret_ios | todo | | | |
+| P3.3 GLib ↔ CFRunLoop main loop | todo | | | |
+| P3.4 HTTP CA bundle, proxy | todo | | | |
+| P3.5 Crash handler, memory stats | todo | | | |
+| P4.1 cairo/Pango/fontconfig on iOS | todo | | | |
+| P4.2 Icons_lunasvg | todo | | | |
+| P5.1 Surface and frames | todo | | | |
+| P5.2 Size, scale, insets | todo | | | |
+| P5.3 Touch → pointer model | todo | | | |
+| P5.4 Keyboard and text input | todo | | | |
+| P5.5 ui::sys on UIKit | todo | | | |
+| P5.6 Clipboard, file dialogs, native menu | todo | | | |
+| P6.1 main_ios, scene delegate | todo | | | |
+| P6.2 App::run, window chrome | todo | | | |
+| P6.3 Gate desktop-only features | todo | | | |
+| P6.4 Lifecycle | todo | | | |
+| P7.1 Audio output, AVAudioSession | todo | | | |
+| P7.2 Decoding, streaming, downloads tests | todo | | | |
+| P7.3 Smtc_ios (lock screen) | todo | | | |
+| P7.4 AudioFocus_ios | todo | | | |
+| P8.1 LoginWindow_ios | todo | | | |
+| P12.1 IPA and install guide | todo | | | |
+| P12.2 First device check | todo | | | needs the user's iPad |
+| P9.1 Touch mode | todo | | | |
+| P9.2 Layout at iPad sizes | todo | | | |
+| P9.3 Drag and drop | todo | | | |
+| P10.1 Open URLs, share sheet | todo | | | |
+| P10.2 Network watch | todo | | | |
+| P10.3 Downloads, local files | todo | | | |
+| P10.4 Microphone recognition | todo | | | |
+| P10.5 Phone remote, listen together | todo | | | |
+| P10.6 Cast (optional) | todo | | | |
+| P11 Video mode (optional) | todo | | | |
+| P13 Performance | todo | | | |
+| P9.4 Narrow layouts / iPhone (later) | todo | | | |
+
+## Decisions (PLAN.md §1)
+
+| # | Answer | Date |
+|---|---|---|
+| D1 name / bundle id | open | |
+| D2–D6 | defaults | |
