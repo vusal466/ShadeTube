@@ -27,7 +27,9 @@ PREFIX="$BASE/$SDK"
 DOWNLOADS="$BASE/dl"
 WORK="$BASE/work/$SDK"
 IOS_MIN=17.0
-ALL="libffi pcre2 proxy-libintl glib"
+# In build order.
+ALL="libffi pcre2 proxy-libintl glib openssl nghttp2 curl libpng libjpeg-turbo libwebp expat freetype harfbuzz fribidi
+    fontconfig pixman cairo pango gdk-pixbuf"
 
 SYSROOT=$(xcrun --sdk "$SDK" --show-sdk-path)
 CC=$(xcrun --sdk "$SDK" --find clang)
@@ -124,7 +126,8 @@ cmake_build() {
     cmake -S "$src" -B "$src/_build" -G Ninja -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" \
         -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$IOS_MIN" -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=OFF -DCMAKE_MACOSX_BUNDLE=OFF -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-        -DCMAKE_INSTALL_LIBDIR=lib "$@"
+        -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
+        -DCMAKE_C_FLAGS=-Werror=unguarded-availability-new "$@"
     cmake --build "$src/_build" -j "$JOBS"
     cmake --install "$src/_build" >/dev/null
 }
@@ -155,6 +158,91 @@ build_proxy_libintl() {
 build_glib() {
     meson_build "$1" -Dtests=false -Dintrospection=disabled -Dnls=disabled -Dlibmount=disabled \
         -Dselinux=disabled -Dxattr=false -Dlibelf=disabled
+}
+
+build_openssl() {
+    case "$SDK" in
+    iphonesimulator) target=iossimulator-arm64-xcrun ;;
+    *) target=ios64-xcrun ;;
+    esac
+    (
+        cd "$1"
+        ./Configure "$target" "$MINFLAG$IOS_MIN" no-shared no-tests no-apps no-docs \
+            --prefix="$PREFIX" --libdir=lib --openssldir="$PREFIX/ssl"
+        make -j "$JOBS" >/dev/null
+        make install_sw >/dev/null
+    )
+}
+
+build_nghttp2() {
+    cmake_build "$1" -DENABLE_LIB_ONLY=ON -DBUILD_STATIC_LIBS=ON -DBUILD_TESTING=OFF -DENABLE_DOC=OFF
+}
+
+# HTTP and HTTPS (OpenSSL, HTTP/2). The CA bundle is the app's own (P1.2): never a path of the build machine.
+build_curl() {
+    cmake_build "$1" -DCURL_USE_OPENSSL=ON -DUSE_NGHTTP2=ON -DBUILD_CURL_EXE=OFF -DBUILD_TESTING=OFF \
+        -DCURL_USE_LIBPSL=OFF -DCURL_USE_LIBSSH2=OFF -DCURL_BROTLI=OFF -DCURL_ZSTD=OFF -DUSE_LIBIDN2=OFF \
+        -DBUILD_LIBCURL_DOCS=OFF -DBUILD_MISC_DOCS=OFF -DENABLE_CURL_MANUAL=OFF -DCURL_DISABLE_LDAP=ON \
+        -DCURL_CA_BUNDLE=none -DCURL_CA_PATH=none -DHAVE_PIPE2=0
+}
+
+build_libpng() {
+    cmake_build "$1" -DPNG_SHARED=OFF -DPNG_TESTS=OFF -DPNG_TOOLS=OFF -DPNG_FRAMEWORK=OFF
+}
+
+build_libjpeg_turbo() {
+    cmake_build "$1" -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DENABLE_SHARED=OFF -DWITH_TURBOJPEG=OFF -DWITH_TOOLS=OFF \
+        -DWITH_TESTS=OFF
+}
+
+build_libwebp() {
+    cmake_build "$1" -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF -DWEBP_BUILD_DWEBP=OFF \
+        -DWEBP_BUILD_GIF2WEBP=OFF -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF -DWEBP_BUILD_WEBPINFO=OFF \
+        -DWEBP_BUILD_WEBPMUX=OFF -DWEBP_BUILD_EXTRAS=OFF
+}
+
+build_expat() {
+    cmake_build "$1" -DEXPAT_BUILD_TOOLS=OFF -DEXPAT_BUILD_EXAMPLES=OFF -DEXPAT_BUILD_TESTS=OFF \
+        -DEXPAT_BUILD_DOCS=OFF -DEXPAT_SHARED_LIBS=OFF
+}
+
+build_freetype() {
+    meson_build "$1" -Dharfbuzz=disabled -Dbrotli=disabled -Dbzip2=disabled -Dpng=enabled -Dtests=disabled
+}
+
+build_harfbuzz() {
+    meson_build "$1" -Dglib=enabled -Dfreetype=enabled -Dcairo=disabled -Dgobject=disabled -Dicu=disabled \
+        -Dtests=disabled -Ddocs=disabled -Dutilities=disabled -Dbenchmark=disabled -Dintrospection=disabled
+}
+
+build_fribidi() {
+    meson_build "$1" -Ddocs=false -Dtests=false -Dbin=false
+}
+
+build_fontconfig() {
+    meson_build "$1" -Dtests=disabled -Ddoc=disabled -Dtools=disabled -Dcache-build=disabled -Dnls=disabled
+}
+
+build_pixman() {
+    meson_build "$1" -Dtests=disabled -Ddemos=disabled
+}
+
+# The image backend is all the app draws with.
+build_cairo() {
+    meson_build "$1" -Dtests=disabled -Dpng=enabled -Dfreetype=enabled -Dfontconfig=enabled -Dglib=enabled \
+        -Dquartz=disabled -Dxlib=disabled -Dxcb=disabled -Dzlib=enabled -Dspectre=disabled -Dtee=disabled \
+        -Dsymbol-lookup=disabled
+}
+
+build_pango() {
+    meson_build "$1" -Dintrospection=disabled -Dfontconfig=enabled -Dfreetype=enabled -Dcairo=enabled \
+        -Dbuild-testsuite=false -Dbuild-examples=false -Dman-pages=false -Ddocumentation=false -Dxft=disabled \
+        -Dsysprof=disabled -Dlibthai=disabled
+}
+
+build_gdk_pixbuf() {
+    meson_build "$1" -Dintrospection=disabled -Dman=false -Dtests=false -Dinstalled_tests=false \
+        -Ddocumentation=false -Dbuiltin_loaders=all -Dtiff=disabled -Dgio_sniffing=false
 }
 
 save_logs() {
