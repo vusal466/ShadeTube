@@ -5,15 +5,22 @@
 #include <cairo.h>
 #include <curl/curl.h>
 #include <ffi.h>
+#include <fontconfig/fontconfig.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <gio/gio.h>
 #include <jpeglib.h>
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libswresample/swresample.h>
+#include <libswscale/swscale.h>
 #include <openssl/crypto.h>
 #include <openssl/sha.h>
 #include <pango/pangocairo.h>
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unicode/ucol.h>
+#include <unicode/uversion.h>
 #include <unistd.h>
 #include <webp/decode.h>
 
@@ -107,6 +114,52 @@ static int checkText(const char* fontDir, const char* out) {
     return 0;
 }
 
+// FFmpeg has what the app plays and its MP3 encoder (LAME) for downloads.
+static int checkMedia(void) {
+    printf("ffmpeg %s: libavformat %u, libavcodec %u, libswresample %u, libswscale %u\n", av_version_info(),
+           avformat_version() >> 16, avcodec_version() >> 16, swresample_version() >> 16, swscale_version() >> 16);
+    const enum AVCodecID decoders[] = {AV_CODEC_ID_AAC,  AV_CODEC_ID_MP3,  AV_CODEC_ID_OPUS, AV_CODEC_ID_VORBIS,
+                                       AV_CODEC_ID_FLAC, AV_CODEC_ID_ALAC, AV_CODEC_ID_H264, AV_CODEC_ID_VP9};
+    for (size_t i = 0; i < sizeof decoders / sizeof *decoders; ++i)
+        if (!avcodec_find_decoder(decoders[i])) return 40 + (int)i;
+    const char* demuxers[] = {"mov", "matroska", "ogg", "mp3", "aac", "flac", "wav", "hls", "mpegts"};
+    for (size_t i = 0; i < sizeof demuxers / sizeof *demuxers; ++i)
+        if (!av_find_input_format(demuxers[i])) {
+            printf("no demuxer %s\n", demuxers[i]);
+            return 50;
+        }
+    const AVCodec* mp3 = avcodec_find_encoder(AV_CODEC_ID_MP3);
+    if (!mp3 || !av_guess_format("mp3", NULL, NULL)) return 51;
+    AVCodecContext* encoder = avcodec_alloc_context3(mp3);
+    encoder->sample_rate = 44100;
+    encoder->bit_rate = 192000;
+    encoder->sample_fmt = AV_SAMPLE_FMT_S16P;
+    av_channel_layout_default(&encoder->ch_layout, 2);
+    if (avcodec_open2(encoder, mp3, NULL) < 0) return 52;
+    printf("mp3 encoder: %s\n", mp3->name);
+    avcodec_free_context(&encoder);
+    return 0;
+}
+
+// Sorting as LibrarySort does it: in the UI's locale, digits as numbers.
+static int before(const UCollator* c, const char* a, const char* b) {
+    UErrorCode err = U_ZERO_ERROR;
+    return ucol_strcollUTF8(c, a, -1, b, -1, &err) == UCOL_LESS && U_SUCCESS(err);
+}
+
+static int checkCollation(void) {
+    UErrorCode err = U_ZERO_ERROR;
+    UCollator* c = ucol_open("az", &err);
+    if (U_FAILURE(err)) return 60;
+    ucol_setStrength(c, UCOL_SECONDARY);
+    ucol_setAttribute(c, UCOL_NUMERIC_COLLATION, UCOL_ON, &err);
+    if (!before(c, "Mix 2", "Mix 10")) return 61;
+    if (!before(c, "e", "\xC9\x99") || !before(c, "\xC9\x99", "f")) return 62;
+    ucol_close(c);
+    printf("icu %s, fontconfig %d\n", U_ICU_VERSION, FcGetVersion());
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc != 3) return 1;
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -114,6 +167,8 @@ int main(int argc, char** argv) {
     if (!r) r = checkNetwork();
     if (!r) r = checkImages();
     if (!r) r = checkText(argv[1], argv[2]);
+    if (!r) r = checkMedia();
+    if (!r) r = checkCollation();
     if (r) {
         printf("deps: FAILED (%d)\n", r);
         return r;

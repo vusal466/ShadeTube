@@ -7,7 +7,7 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 |---|---|---|---|---|
 | P0.1 Fork and branch | done | 2026-12-05 | vusal466/ShadeTube, branch `ipad-port`; remote `upstream` = shadesofdeath | |
 | P0.2 iOS workflow skeleton | done | 2026-12-05 | https://github.com/vusal466/ShadeTube/actions/runs/47561517782: Xcode 26.6, iOS 26.5 iPad booted, `smoke: ok`, `home.png` | push-triggered; `workflow_dispatch` needs the file on `main` |
-| P1.1 Dependencies build script | doing | 2026-12-05 | | first batch: libffi, pcre2, proxy-libintl, glib |
+| P1.1 Dependencies build script | doing | 2026-12-06 | batch 1 (libffi, pcre2, proxy-libintl, GLib), both SDKs: https://github.com/vusal466/ShadeTube/actions/runs/47562907678, `deps: ok (glib 2.90.2, pcre2 through GRegex, libffi call)` | rest of the table in progress |
 | P1.2 Fonts and CA certificates | todo | | | |
 | P2.1 CMake toolchain and switches | todo | | | |
 | P2.2 Module lists | todo | | | |

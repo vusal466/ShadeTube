@@ -1,5 +1,6 @@
 # The libraries build-deps.sh compiles for iOS: name version sha256 url. Checksums are the publishers' own
-# (GitHub release digests, download.gnome.org's .sha256sum, Meson wrapdb's source_hash).
+# (GitHub release digests, download.gnome.org's .sha256sum, Meson wrapdb's source_hash); lame, ffmpeg and
+# lunasvg publish none, so theirs are Homebrew's formula checksums.
 libffi 3.8.3 ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2 https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
 pcre2 10.49 53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384 https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2
 proxy-libintl 0.5 f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303 https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz
@@ -19,3 +20,7 @@ pixman 0.46.4 d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c h
 cairo 1.18.6 1c767308174337a74694da0f3ec069c271452163a1ef4540964c50c301f157d4 https://cairographics.org/releases/cairo-1.18.6.tar.xz
 pango 1.58.3 bab2411e28bfa926997be9846761ca67f6eb333f57d3bd6ef27fc576f9a38aac https://download.gnome.org/sources/pango/1.58/pango-1.58.3.tar.xz
 gdk-pixbuf 2.44.8 919f529512961a12e81cd4b4b466a48c3933469e7f9a310c6513cd4fb252ba3c https://download.gnome.org/sources/gdk-pixbuf/2.44/gdk-pixbuf-2.44.8.tar.xz
+icu 78.3 3a2e7a47604ba702f345878308e6fefeca612ee895cf4a5f222e7955fabfe0c0 https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-sources.tgz
+lame 4.0 3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb https://downloads.sourceforge.net/project/lame/lame/4.0/lame-4.0.tar.gz
+ffmpeg 8.1.4 8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
+lunasvg 3.5.0 1abf1472ee6c4d19797916e8cc3c2e4b628e0d81178ffac60bdb0d457e32c690 https://github.com/sammycage/lunasvg/archive/refs/tags/v3.5.0.tar.gz

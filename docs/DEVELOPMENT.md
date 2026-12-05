@@ -6358,6 +6358,15 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
 - **`tools/ios/sim.sh`**: the simulator (`boot`, `spawn`, `install`, `launch`, `screenshot`, `delete`). It takes the
   newest installed iOS runtime and a 13-inch iPad Pro it supports (`ST_SIM_DEVICE` names another iPad); the UDID is
   kept in `build/ios-sim/`.
+- **`tools/ios/build-deps.sh iphonesimulator|iphoneos [name...]`**: cross-compiles the Linux build's libraries for
+  iOS 17 arm64, static, into `build/ios-deps/<sdk>/`. `tools/ios/deps.lock` pins version, SHA-256 and URL. Meson,
+  CMake and configure projects each have a helper; a project's switches are its `build_<name>` function. A library is
+  rebuilt when its lock line, its function or the shared helpers change (stamps in `<sdk>/.stamps/`), so CI restores
+  any earlier cache. pkg-config only sees the built tree (`PKG_CONFIG_LIBDIR`). Traps: a link test finds functions
+  newer than iOS 17 (GLib's `pipe2`), so the cross file sets `has_function_pipe2 = false` and C code builds with
+  `-Werror=unguarded-availability-new`; ICU first builds its data tools for the Mac (`build/ios-deps/work/icu-host`).
+- **`tools/ios/deps_check.c`, `svg_check.cpp`**: link the built libraries and use each one inside the simulator
+  (main loop, text with the bundled fonts, codecs, collation, SVG).
 
 ## 4. Coding conventions
 
