@@ -31,7 +31,7 @@ jobs:
     name: iPad simulator
     # A named version, as in macos.yml: Xcode and the simulator runtimes don't change by themselves.
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -58,6 +58,35 @@ jobs:
           tools/ios/sim.sh spawn "$PWD/build/ios-smoke/smoke" | tee out/logs/smoke.txt
       - name: Screenshot
         run: tools/ios/sim.sh screenshot out/screens/home.png
+      - name: Build tools
+        run: |
+          command -v pkg-config || brew install pkgconf
+          python3 -m venv build/ios-tools
+          build/ios-tools/bin/pip install --quiet meson==1.9.1 ninja packaging
+          echo "$PWD/build/ios-tools/bin" >> "$GITHUB_PATH"
+      - name: Dependencies cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/ios-deps/dl
+            build/ios-deps/iphonesimulator
+            build/ios-deps/iphoneos
+          key: ios-deps-${{ hashFiles('tools/ios/deps.lock', 'tools/ios/build-deps.sh') }}
+      - name: Dependencies (simulator)
+        env:
+          ST_IOS_LOGS: ${{ github.workspace }}/out/logs
+        run: tools/ios/build-deps.sh iphonesimulator
+      - name: Dependencies check (run inside the simulator)
+        run: |
+          set -o pipefail
+          export PKG_CONFIG_LIBDIR="$PWD/build/ios-deps/iphonesimulator/lib/pkgconfig"
+          # shellcheck disable=SC2046  # pkg-config prints a list of flags
+          xcrun --sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=17.0 -Wall             tools/ios/deps_check.c -o build/ios-smoke/deps_check             $(pkg-config --static --cflags --libs gio-2.0 gobject-2.0 libffi)
+          tools/ios/sim.sh spawn "$PWD/build/ios-smoke/deps_check" | tee out/logs/deps_check.txt
+      - name: Dependencies (device)
+        env:
+          ST_IOS_LOGS: ${{ github.workspace }}/out/logs
+        run: tools/ios/build-deps.sh iphoneos
       - uses: actions/upload-artifact@v4
         if: always()
         with:

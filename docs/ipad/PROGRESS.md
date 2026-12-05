@@ -5,9 +5,9 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 
 | Task | Status | Date | Evidence | Not verified / notes |
 |---|---|---|---|---|
-| P0.1 Fork and branch | blocked | 2026-12-05 | branch `ipad-port` exists locally | waiting for the user's OK to fork on GitHub |
-| P0.2 iOS workflow skeleton | doing | 2026-12-05 | `sh -n`, YAML parse, device picker tried on sample JSON | never run on a macOS runner |
-| P1.1 Dependencies build script | todo | | | |
+| P0.1 Fork and branch | done | 2026-12-05 | vusal466/ShadeTube, branch `ipad-port`; remote `upstream` = shadesofdeath | |
+| P0.2 iOS workflow skeleton | done | 2026-12-05 | https://github.com/vusal466/ShadeTube/actions/runs/47561517782: Xcode 26.6, iOS 26.5 iPad booted, `smoke: ok`, `home.png` | push-triggered; `workflow_dispatch` needs the file on `main` |
+| P1.1 Dependencies build script | doing | 2026-12-05 | | first batch: libffi, pcre2, proxy-libintl, glib |
 | P1.2 Fonts and CA certificates | todo | | | |
 | P2.1 CMake toolchain and switches | todo | | | |
 | P2.2 Module lists | todo | | | |
