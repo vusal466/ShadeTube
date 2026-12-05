@@ -1,0 +1,66 @@
+# iPadOS (docs/ipad/PLAN.md; docs/DEVELOPMENT.md 3.96): builds on a macOS runner and runs in an iPad simulator. The
+# developer has no Mac, so this workflow is the port's build and test machine: logs, screenshots and later the .ipa
+# are its artifacts. Runs on pushes to ipad-port (workflow_dispatch only appears once the file is on the default branch).
+name: iOS
+
+on:
+  push:
+    branches: [ipad-port]
+    paths:
+      - "src/**"
+      - "external/**"
+      - "assets/**"
+      - "cmake/**"
+      - "tests/**"
+      - "tools/ios/**"
+      - "packaging/ios/**"
+      - "CMakeLists.txt"
+      - "build-ios.sh"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: iPad simulator
+    # A named version, as in macos.yml: Xcode and the simulator runtimes don't change by themselves.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          mkdir -p out/logs out/screens
+          {
+            xcodebuild -version
+            xcrun --sdk iphonesimulator --show-sdk-version
+            xcrun --sdk iphoneos --show-sdk-version
+            cmake --version | head -n 1
+            xcrun simctl list runtimes
+            xcrun simctl list devicetypes | grep iPad
+          } 2>&1 | tee out/logs/toolchain.txt
+      - name: Boot an iPad simulator
+        run: |
+          tools/ios/sim.sh boot
+          xcrun simctl list devices booted | tee out/logs/booted.txt
+      - name: Smoke test (build for the simulator, run inside it)
+        run: |
+          set -o pipefail
+          mkdir -p build/ios-smoke
+          xcrun --sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=17.0 -Wall -Werror \
+            tools/ios/smoke.c -o build/ios-smoke/smoke
+          tools/ios/sim.sh spawn "$PWD/build/ios-smoke/smoke" | tee out/logs/smoke.txt
+      - name: Screenshot
+        run: tools/ios/sim.sh screenshot out/screens/home.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator
+          path: out/
+          if-no-files-found: warn

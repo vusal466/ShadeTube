@@ -40,7 +40,7 @@ the tasks of §5 **in order**, one task per session. Record every finished task 
 
 | # | Decision | Default in this plan | Status |
 |---|---|---|---|
-| D1 | Product name and bundle id | **Arion** (`az.arion.ipad`); the logo is replaced. Keep `LICENSE` and the "This product includes software developed by shadesofdeath" acknowledgement. BSD-4-Clause §4 forbids using the ShadeTube name to promote a derived product without permission, so a distributed build must not be called ShadeTube. | ask user to confirm |
+| D1 | Product name and bundle id | **Electra** (`az.electra.ipad`); the logo is replaced. Keep `LICENSE` and the "This product includes software developed by shadesofdeath" acknowledgement. BSD-4-Clause §4 forbids using the ShadeTube name to promote a derived product without permission, so a distributed build must not be called ShadeTube. | confirmed by user 2026-12-05 |
 | D2 | Devices | iPad only (`UIDeviceFamily = 2`), iPadOS **17.0+**, arm64 device + arm64 simulator. iPhone later (needs compact layouts, P9.4). | default |
 | D3 | Window sizes | First release: full screen only (`UIRequiresFullScreen = YES`): landscape and portrait, no Split View / Slide Over. Narrow layouts come in P9.4. | default |
 | D4 | Distribution | Unsigned `.ipa` from CI, installed from Windows with **Sideloadly** or **AltStore** using the user's free Apple ID (re-sign every 7 days). The App Store is not a target: guideline 5.2.3 (YouTube audio). | default |
@@ -99,7 +99,7 @@ R = reuse the Linux/macOS file as is (maybe tiny `#if ST_IOS`), N = new `_ios` f
 | Network watch | `app/NetworkWatch_linux.cpp` | N `NetworkWatch_ios.mm` | `nw_path_monitor` |
 | Sockets/TLS | `SocketCompat_linux.h`, `NetStream_linux`, `WebSocketClient_linux`, `JamCrypto_linux` | R | POSIX + OpenSSL |
 | Entry point | `app/main_linux.cpp` | N `app/main_ios.mm` | `UIApplicationMain`, scene delegate, then the same `App` start |
-| Single instance | `app/Instance_linux.cpp` | N `Instance_ios.cpp` (stub) | always the only instance; `shadetube:` / `arion:` URLs arrive through the scene delegate |
+| Single instance | `app/Instance_linux.cpp` | N `Instance_ios.cpp` (stub) | always the only instance; `shadetube:` / `electra:` URLs arrive through the scene delegate |
 | Tray, menus, autostart | `Tray_*`, `StatusNotifier_linux`, `MacMenu.mm`, `Autostart_*` | X | |
 | Notifications | `SongNotifier_linux`, `MacNotify.mm` | X | the lock screen shows Now Playing |
 | Installer/updater | `Installer_linux`, `Updater` install part | X / stub | update check may stay (opens the release page) |
@@ -179,7 +179,7 @@ task, status, date, evidence, not verified).
 - `runs-on: macos-26`; `workflow_dispatch` with an input `task` (which steps to run); `push` on `ipad-port`
   paths-filtered like `macos.yml`.
 - Steps: checkout → restore the deps cache (P1) → configure/build → (later) simulator tests → upload artifacts
-  (`logs/`, `screens/*.png`, `Arion.ipa`).
+  (`logs/`, `screens/*.png`, `Electra.ipa`).
 - Simulator helper `tools/ios/sim.sh`: `xcrun simctl create st-ipad "iPad Pro 13-inch (M4)"` (pick the newest
   iPad runtime that `xcrun simctl list runtimes` shows), boot, `install`, `launch --console-pty`,
   `io booted screenshot`, `spawn booted <test binary>` for command-line test programs.
@@ -243,17 +243,17 @@ lyrics, audio, player, gfx, ui, recognize, video, app.
 **P2.3 (S)** App bundle: `packaging/ios/Info.plist.in` (D1 name/id, `UIDeviceFamily` 2,
 `UIRequiresFullScreen` YES, `UIBackgroundModes` audio, `UISupportedInterfaceOrientations~ipad` all four,
 `UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`, `NSMicrophoneUsageDescription`,
-`NSLocalNetworkUsageDescription`, `CFBundleURLTypes` for `arion:` (and `shadetube:` links),
+`NSLocalNetworkUsageDescription`, `CFBundleURLTypes` for `electra:` (and `shadetube:` links),
 `UILaunchStoryboardName` or `UILaunchScreen` dict, `ITSAppUsesNonExemptEncryption` NO); an asset catalog with
-the app icon (1024 px from D1's logo); `packaging/ios/make-ipa.sh` (Payload/Arion.app → zip → `.ipa`, built
+the app icon (1024 px from D1's logo); `packaging/ios/make-ipa.sh` (Payload/Electra.app → zip → `.ipa`, built
 with `CODE_SIGNING_ALLOWED=NO`).
 *Done when (P2 total)*: in CI `build-ios.sh Debug iphonesimulator st_core` and then every library through
 `st_lyrics` builds. Windows/Linux/macOS workflows still pass.
 
 ### P3 — core on iOS
 
-**P3.1 (S) `core/Paths_ios.mm`**: same functions as `Paths_linux.cpp`; data = `Application Support/Arion`,
-settings in the same folder, cache = `Library/Caches/Arion`, logs = `Library/Logs/Arion` (or
+**P3.1 (S) `core/Paths_ios.mm`**: same functions as `Paths_linux.cpp`; data = `Application Support/Electra`,
+settings in the same folder, cache = `Library/Caches/Electra`, logs = `Library/Logs/Electra` (or
 `Caches/logs`), downloads = `Documents/Downloads`, runtime/sockets = `NSTemporaryDirectory()`.
 `SHADETUBE_DATA_DIR` keeps working (tests). Mark Caches as excluded from backup.
 **P3.2 (S) `core/Secret_ios.mm`**: start from `Secret_linux.cpp`, keep the blob format, but keep the master key
@@ -473,7 +473,7 @@ is out of scope.
 
 ### P12 — Packaging and first install
 
-**P12.1 (S)** CI produces `Arion-<version>.ipa` (unsigned, Release, `iphoneos`) and attaches it to the
+**P12.1 (S)** CI produces `Electra-<version>.ipa` (unsigned, Release, `iphoneos`) and attaches it to the
 workflow run. `packaging/ios/README.md`: how to install from Windows with Sideloadly (Apple ID, 7-day
 re-sign, trust the developer profile in Settings › General › VPN & Device Management) or AltStore.
 **P12.2 (S) First device check with the user** (they run it, you give a checklist): launch, sign in to

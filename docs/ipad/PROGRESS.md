@@ -5,8 +5,8 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 
 | Task | Status | Date | Evidence | Not verified / notes |
 |---|---|---|---|---|
-| P0.1 Fork and branch | todo | | | needs the user's GitHub fork |
-| P0.2 iOS workflow skeleton | todo | | | |
+| P0.1 Fork and branch | blocked | 2026-12-05 | branch `ipad-port` exists locally | waiting for the user's OK to fork on GitHub |
+| P0.2 iOS workflow skeleton | doing | 2026-12-05 | `sh -n`, YAML parse, device picker tried on sample JSON | never run on a macOS runner |
 | P1.1 Dependencies build script | todo | | | |
 | P1.2 Fonts and CA certificates | todo | | | |
 | P2.1 CMake toolchain and switches | todo | | | |
@@ -53,5 +53,5 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 
 | # | Answer | Date |
 |---|---|---|
-| D1 name / bundle id | open | |
+| D1 name / bundle id | Electra, `az.electra.ipad` | 2026-12-05 |
 | D2–D6 | defaults | |

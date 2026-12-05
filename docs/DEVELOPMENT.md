@@ -6347,6 +6347,18 @@ Yüksek plays.
   user's session) and the player JS download per player version from `www.youtube.com` (as the anonymous fallback
   already did). Only after the user chose Maksimum and signed in to YouTube Music; nothing else is sent.
 
+### 3.96 iPadOS port
+
+The iPad version (product name **Electra**, `az.electra.ipad`) is being ported from the Linux / macOS sources on branch
+`ipad-port`; the work order is `docs/ipad/PLAN.md`, its state `docs/ipad/PROGRESS.md`.
+
+- **CI** (`.github/workflows/ios.yml`, pushes to `ipad-port`): the developer has no Mac, so the port is built and run
+  on a `macos-26` runner. It records the toolchain, boots an iPad simulator, builds `tools/ios/smoke.c` for it, runs
+  it inside, takes a screenshot and uploads `out/` (`logs/`, `screens/`) as the `ios-simulator` artifact.
+- **`tools/ios/sim.sh`**: the simulator (`boot`, `spawn`, `install`, `launch`, `screenshot`, `delete`). It takes the
+  newest installed iOS runtime and a 13-inch iPad Pro it supports (`ST_SIM_DEVICE` names another iPad); the UDID is
+  kept in `build/ios-sim/`.
+
 ## 4. Coding conventions
 
 - C++20, MSVC `/W4 /permissive- /utf-8`. Namespace `st::<module>`. Files `PascalCase.h/.cpp`.
