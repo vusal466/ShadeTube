@@ -82,8 +82,8 @@ strip = '$STRIP'
 pkg-config = 'pkg-config'
 
 [built-in options]
-c_args = ['-I$PREFIX/include']
-objc_args = ['-I$PREFIX/include']
+c_args = ['-I$PREFIX/include', '-Werror=unguarded-availability-new']
+objc_args = ['-I$PREFIX/include', '-Werror=unguarded-availability-new']
 cpp_args = ['-I$PREFIX/include']
 objcpp_args = ['-I$PREFIX/include']
 c_link_args = ['-L$PREFIX/lib']
@@ -93,6 +93,8 @@ objcpp_link_args = ['-L$PREFIX/lib']
 
 [properties]
 needs_exe_wrapper = true
+# In the SDK's libraries but not in iOS 17: a link test alone finds it.
+has_function_pipe2 = false
 pkg_config_libdir = '$PREFIX/lib/pkgconfig'
 
 [host_machine]
