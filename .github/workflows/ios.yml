@@ -151,7 +151,7 @@ jobs:
           printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
           SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra             --preview --route home --screenshot 15000 "$PWD/out/screens/app-home-ytm.png" 2>&1 | tee out/logs/app-home-ytm.txt
           grep -q '^electra: screenshot saved' out/logs/app-home-ytm.txt
-      - name: App (a YouTube Music song plays: position advances, output format; Now Playing; screenshot after 25 s)
+      - name: App (a YouTube Music song plays, position and output format, Now Playing, screenshot after 25 s)
         if: always()
         run: |
           set -o pipefail
@@ -165,9 +165,7 @@ jobs:
           cp -R "$SEED"/logs/. out/logs/app-playing-logs/ 2>/dev/null || true
           grep -E 'electra: output|audio session|now playing|audiofocus' out/logs/app-playing.txt out/logs/app-playing-logs/* 2>/dev/null | head -20 || true
           test "$status" -eq 0
-          grep -q '^electra: output ' out/logs/app-playing.txt
-          awk '/^electra: playback playing/ { split($4, a, "/"); p = a[1] + 0; if (n == 0) first = p; last = p; n++ } END { printf "playing samples %d, position %d -> %d ms
-", n, first, last; exit !(n >= 3 && last > first + 1500) }' out/logs/app-playing.txt
+          sh tools/ios/check-playback.sh out/logs/app-playing.txt
       - name: Drawing test (text, canvas, icons; run inside the simulator)
         if: always()
         run: |
