@@ -42,14 +42,20 @@ else()
         Dispatcher_linux.cpp
         Http_linux.cpp
         MemoryStats_linux.cpp
-        Paths_linux.cpp
         Proxy_linux.cpp
         Resources_linux.cpp
-        Secret_linux.cpp
         Utf_linux.cpp
     )
-    # GLib: the UI thread's main loop (Dispatcher), XDG paths, Unicode casing / normalization, GSettings (the GNOME
-    # proxy); libcurl: Http and the proxies; libsecret + OpenSSL: secrets at rest (Secret).
-    target_link_libraries(st_core PUBLIC st_options YoutubeExplode::YoutubeExplode PkgConfig::ST_GLIB CURL::libcurl
-                          PRIVATE PkgConfig::ST_SECRET OpenSSL::Crypto)
+    if(ST_IOS)
+        # The app container's folders; the Keychain for the secrets key (docs/ipad/PLAN.md P3.1, P3.2).
+        target_sources(st_core PRIVATE Paths_ios.mm Secret_ios.mm)
+        target_link_libraries(st_core PUBLIC st_options YoutubeExplode::YoutubeExplode PkgConfig::ST_GLIB CURL::libcurl
+                              PRIVATE OpenSSL::Crypto "-framework Foundation" "-framework Security")
+    else()
+        target_sources(st_core PRIVATE Paths_linux.cpp Secret_linux.cpp)
+        # GLib: the UI thread's main loop (Dispatcher), XDG paths, Unicode casing / normalization, GSettings (the GNOME
+        # proxy); libcurl: Http and the proxies; libsecret + OpenSSL: secrets at rest (Secret).
+        target_link_libraries(st_core PUBLIC st_options YoutubeExplode::YoutubeExplode PkgConfig::ST_GLIB CURL::libcurl
+                              PRIVATE PkgConfig::ST_SECRET OpenSSL::Crypto)
+    endif()
 endif()

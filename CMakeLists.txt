@@ -9,8 +9,16 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Windows (MSVC) is the main platform; Linux (GCC 13+ / Clang, GTK4 + GLib) is being ported module by module (see
 # "Linux modules" below and docs/DEVELOPMENT.md 1 and 3.83).
+set(ST_IOS OFF)
 if(WIN32)
     set(ST_LINUX OFF)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # iPadOS (docs/ipad/PLAN.md): the macOS port's sources again (POSIX / GLib / cairo / Pango), with `_ios` files where
+    # UIKit replaces GTK. Cross-compiled with the libraries of tools/ios/build-deps.sh (build-ios.sh).
+    set(ST_LINUX ON)
+    set(ST_MAC OFF)
+    set(ST_IOS ON)
+    enable_language(OBJCXX)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(ST_LINUX ON)
     set(ST_MAC OFF)
@@ -21,16 +29,21 @@ elseif(APPLE)
     set(ST_MAC ON)
     enable_language(OBJCXX)
 else()
-    message(FATAL_ERROR "ShadeTube builds on Windows, Linux and macOS.")
+    message(FATAL_ERROR "ShadeTube builds on Windows, Linux, macOS and iPadOS.")
 endif()
 
 if(ST_LINUX)
     # Linux system libraries (Ubuntu: see docs/DEVELOPMENT.md 1 for the apt packages). Modules that need more (GTK,
     # FFmpeg, WebKitGTK...) look them up in their own CMakeLists.txt the same way (pkg_check_modules + IMPORTED_TARGET).
+    if(ST_IOS)
+        set(PKG_CONFIG_ARGN --static)   # only static libraries here: pkg-config's private libraries are needed too
+    endif()
     find_package(PkgConfig REQUIRED)
     find_package(Threads REQUIRED)
     pkg_check_modules(ST_GLIB REQUIRED IMPORTED_TARGET glib-2.0>=2.72 gio-2.0 gobject-2.0)   # main loop, GIO, Unicode
-    pkg_check_modules(ST_SECRET REQUIRED IMPORTED_TARGET libsecret-1)                       # secrets at rest (DPAPI's job)
+    if(NOT ST_IOS)   # iOS: the Keychain (core/Secret_ios.mm)
+        pkg_check_modules(ST_SECRET REQUIRED IMPORTED_TARGET libsecret-1)                   # secrets at rest (DPAPI's job)
+    endif()
     find_package(CURL 7.80 REQUIRED)                                                          # HTTP (WinHTTP's job)
     find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)                                        # hashes, HMAC, AES (bcrypt's job)
 endif()
@@ -66,7 +79,8 @@ if(MSVC)
         /wd4324)  # structure padded due to alignment specifier
     target_compile_definitions(st_options INTERFACE
         UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS
-        _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A00000B)
+        _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A00000B
+        ST_IOS=0)
     # Release: whole-program optimisation, small & fast.
     target_compile_options(st_options INTERFACE $<$<CONFIG:Release,RelWithDebInfo>:/GL /Gy /Gw /O2>)
     target_link_options(st_options INTERFACE $<$<CONFIG:Release,RelWithDebInfo>:/LTCG /OPT:REF /OPT:ICF>)
@@ -77,8 +91,12 @@ else()
         $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-finput-charset=UTF-8 -fexec-charset=UTF-8>
         -pthread)
     target_link_libraries(st_options INTERFACE Threads::Threads ${CMAKE_DL_LIBS})
-    if(ST_MAC)
-        # The Linux sources on macOS: a few glibc names mapped to Darwin's (src/compat/mac/MacCompat.h).
+    target_compile_definitions(st_options INTERFACE ST_IOS=$<BOOL:${ST_IOS}>)
+    if(ST_IOS)
+        target_compile_options(st_options INTERFACE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)   # the _ios files use ARC
+    endif()
+    if(ST_MAC OR ST_IOS)
+        # The Linux sources on macOS and iOS: a few glibc names mapped to Darwin's (src/compat/mac/MacCompat.h).
         target_include_directories(st_options BEFORE INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src/compat/mac)
         target_compile_options(st_options INTERFACE
             "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/src/compat/mac/MacCompat.h>")
@@ -106,7 +124,7 @@ endif()
 # ---- Linux modules -------------------------------------------------------------------------------------------------
 # The Linux port goes module by module: on Linux a module below is added only once it compiles there. Each agent / owner
 # turns its own module ON when it builds on Linux (one line each, kept apart so merges don't conflict). Windows always
-# builds everything. A module that is ON must only link modules that are ON.
+# builds everything. A module that is ON must only link modules that are ON. iPadOS has its own switches (ST_IOS_*).
 set(ST_LINUX_core ON)
 
 set(ST_LINUX_catalog ON)
@@ -135,8 +153,21 @@ set(ST_LINUX_ui ON)
 
 set(ST_LINUX_app ON)
 
+# iPadOS (docs/ipad/PLAN.md P2.2): the same, module by module, in the order they are ported.
+set(ST_IOS_core ON)
+set(ST_IOS_catalog ON)
+set(ST_IOS_musicbrainz ON)
+set(ST_IOS_spotify ON)
+set(ST_IOS_youtube ON)
+set(ST_IOS_ytmusic ON)
+set(ST_IOS_lyrics ON)
+
 function(st_add_module name)
-    if(WIN32 OR ST_LINUX_${name})
+    if(ST_IOS)
+        if(ST_IOS_${name})
+            add_subdirectory(src/${name})
+        endif()
+    elseif(WIN32 OR ST_LINUX_${name})
         add_subdirectory(src/${name})
     endif()
 endfunction()
@@ -160,6 +191,9 @@ if(WIN32)
 endif()
 
 option(ST_BUILD_TESTS "Build developer test programs" ON)
+if(ST_IOS)
+    set(ST_BUILD_TESTS OFF)   # until the ported modules have theirs (tests/CMakeLists.txt, docs/ipad/PLAN.md P3)
+endif()
 if(ST_BUILD_TESTS)
     add_subdirectory(tests)
 endif()

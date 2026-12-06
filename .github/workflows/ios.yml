@@ -100,10 +100,18 @@ jobs:
           tools/ios/sim.sh spawn "$PWD/build/ios-smoke/svg_check" "$PWD/out/screens/icon.png" |
             tee out/logs/svg_check.txt
           grep -q '^svg: ok' out/logs/svg_check.txt
+      - name: Build (simulator)
+        run: |
+          set -o pipefail
+          ./build-ios.sh Debug iphonesimulator 2>&1 | tee out/logs/build-simulator.txt
       - name: Dependencies (device)
         env:
           ST_IOS_LOGS: ${{ github.workspace }}/out/logs
         run: tools/ios/build-deps.sh iphoneos
+      - name: Build (device)
+        run: |
+          set -o pipefail
+          ./build-ios.sh Release iphoneos 2>&1 | tee out/logs/build-device.txt
       - name: Dependencies cache (save)
         if: always()
         uses: actions/cache/save@v4
