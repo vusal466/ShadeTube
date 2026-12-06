@@ -134,6 +134,7 @@ void setModifiers(bool ctrl, bool shift, bool alt);    // as of the latest input
 void setButtons(unsigned mask);                        // bit n: button n held (1 left, 2 middle, 3 right)
 void noteInput(bool touch);                            // the latest input was a finger / Pencil (true) or a pointer / keys
 void setLayoutChar(UINT vk, bool shift, wchar_t ch);   // optional: a key's character on the current layout (US table by default)
+void notifySystemAppearanceChanged();             // (P) the interface style changed: W calls it from traitCollectionDidChange:
 } // namespace sys
 
 // ---- W: the UIKit side an app needs --------------------------------------------------------------------------------------

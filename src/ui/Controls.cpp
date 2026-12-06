@@ -3,6 +3,7 @@
 #include "core/I18n.h"
 #include "core/Utf.h"
 #include "ui/Micro.h"
+#include "ui/ScrollPhysics.h"
 #include "ui/Window.h"
 
 #include <algorithm>
@@ -689,6 +690,7 @@ void Slider::onMouseUp(const MouseEvent& e) {
 
 bool Slider::onWheel(float dy, float, const MouseEvent&) {
     if (look_ != Look::Volume) return false;
+    if (touchScrollPixels()) return false;   // iPadOS: a finger pan scrolls the content, it does not turn a control
     value_ = std::clamp(value_ + dy * 0.05f, 0.f, 1.f);
     if (onCommit) onCommit(value_);
     invalidate();
@@ -862,6 +864,7 @@ void Knob::onMouseMove(const MouseEvent& e) {
 }
 
 bool Knob::onWheel(float dy, float, const MouseEvent&) {
+    if (touchScrollPixels()) return false;   // iPadOS: a finger pan scrolls the content, it does not turn a control
     setValue(value_ + dy * 0.05f);
     if (onChange) onChange(value_);
     return true;

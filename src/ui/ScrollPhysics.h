@@ -13,6 +13,20 @@
 
 namespace st::ui {
 
+// iPadOS direct manipulation: while set (ScopedTouchScrollPixels, main thread only), ScrollPhysics::wheel() reads its
+// `notches` as DIPs of finger movement and moves the target exactly that far (no step, no acceleration, a stiff spring).
+// Never set on the desktop, where nothing changes.
+bool touchScrollPixels();
+struct ScopedTouchScrollPixels {
+    explicit ScopedTouchScrollPixels(bool on = true);
+    ~ScopedTouchScrollPixels();
+    ScopedTouchScrollPixels(const ScopedTouchScrollPixels&) = delete;
+    ScopedTouchScrollPixels& operator=(const ScopedTouchScrollPixels&) = delete;
+
+private:
+    bool prev_;
+};
+
 enum class ScrollFeel {
     Wheel,       // notched mouse wheel: ~180 ms glide, fast consecutive notches accelerate
     Precision,   // touchpad / high-resolution wheel (deltas below one notch): light smoothing, ~1 frame of lag
@@ -25,6 +39,8 @@ public:
     struct Tuning {
         // Spring stiffness per feel (1/s). Settling to 95 % takes about 4.74 / w from rest.
         double wheelOmega = 27, precisionOmega = 120, glideOmega = 22, followOmega = 11;
+        // iPadOS direct manipulation (touchScrollPixels()): the position follows the finger within a frame.
+        double touchOmega = 400;
         // Notch acceleration: notches less than accelWindowMs apart in one direction (a spin, ~13+ notches/s) build a
         // streak; past freeNotches each one adds accelPerNotch to the step, up to maxAccel times the step. Unhurried
         // scrolling never accelerates.
@@ -58,7 +74,7 @@ public:
     bool moving() const { return moving_; }
     ScrollFeel feel() const { return feel_; }
 
-    // Wheel input: `notches` in WHEEL_DELTA units (1 = one notch away from the user, i.e. toward the start; fractional
+    // Wheel input (with touchScrollPixels() set: `notches` = DIPs of finger movement, `step` ignored, see above): `notches` in WHEEL_DELTA units (1 = one notch away from the user, i.e. toward the start; fractional
     // = precision device), `step` DIP per notch. Notched input accumulates on the in-flight target (reversing starts
     // from the current position) and accelerates when fast; precision input moves the target 1:1. Returns false when
     // the target could not move (at that bound, zero step).

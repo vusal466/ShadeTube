@@ -12,6 +12,7 @@
 #include "core/Utf.h"
 #include "player/Player.h"
 #include "ui/Popups.h"
+#include "ui/ScrollPhysics.h"
 #include "ui/Window.h"
 
 #include <array>
@@ -125,7 +126,7 @@ public:
         invalidate();
     }
     bool onWheel(float dy, float, const ui::MouseEvent&) override {
-        if (!enabled() || hot_ < 0 || dy == 0) return false;
+        if (!enabled() || hot_ < 0 || dy == 0 || ui::touchScrollPixels()) return false;
         // 0.5 dB a notch; a touchpad's small deltas add up to a notch first (else every tiny delta would be a step).
         if ((wheelAcc_ > 0) != (dy > 0)) wheelAcc_ = 0;
         wheelAcc_ += dy;

@@ -7,6 +7,7 @@
 #include <windows.h>
 #else
 #include <cstdint>
+#include <functional>
 
 #ifndef ST_WIN32_UI_NAMES
 #define ST_WIN32_UI_NAMES
@@ -87,5 +88,17 @@ bool keyDown(UINT vk);
 // Shift held), as MapVirtualKeyW / ToUnicodeEx tell on Windows: letters and digits are their own; the punctuation
 // keys (VK_OEM_*) are looked up by position. 0 = none (a named key, a dead key, no display yet).
 wchar_t keyChar(UINT vk, bool shift);
+#if defined(ST_IOS) && ST_IOS
+// iPadOS only (Platform_uikit.mm).
+// True when the latest input was a finger / Pencil (the UI shows touch-sized targets, no hover); a pointer or a key press
+// makes it false. True before any input (an iPad starts with touch).
+bool touchFirst();
+// The system's interface style (Settings > Display > Light / Dark, read from the window scene's trait collection, so an
+// override the app sets on its own window does not count): the "Sistem" theme follows it.
+bool systemDark();
+// `handler` runs on the main thread when the interface style, Reduce Motion, Increase Contrast or Reduce Transparency
+// setting changes (an empty function removes it). One handler: the latest set wins.
+void setSystemAppearanceHandler(std::function<void()> handler);
+#endif
 } // namespace st::ui::sys
 #endif

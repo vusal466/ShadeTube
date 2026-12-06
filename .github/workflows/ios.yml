@@ -114,6 +114,27 @@ jobs:
           set -o pipefail
           tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/runloop_app 2>&1 | tee out/logs/runloop.txt
           grep -q '^runloop: ok' out/logs/runloop.txt
+      - name: UI gallery (touch, scroll, text, slider, menu on the UIKit window; run inside the simulator)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens/ui_gallery
+          tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/ui_gallery/ui_gallery \
+            --script "$PWD/out/screens/ui_gallery" 2>&1 | tee out/logs/ui_gallery.txt
+          grep -q '^ui_gallery: all passed' out/logs/ui_gallery.txt
+          ls out/screens/ui_gallery | tee out/logs/ui_gallery-shots.txt
+          test "$(ls out/screens/ui_gallery/step-*.png | wc -l)" -ge 8
+      # The app ended itself above; start it again without --script (it just shows the gallery; run-app.sh left it installed),
+      # and take the simulator's own screenshot: what the user sees, the status bar and home indicator included.
+      - name: UI gallery (the simulator's screenshot)
+        if: always()
+        run: |
+          UDID=$(tools/ios/sim.sh boot)
+          xcrun simctl terminate "$UDID" az.electra.ipad >/dev/null 2>&1 || true
+          xcrun simctl launch "$UDID" az.electra.ipad
+          sleep 5
+          tools/ios/sim.sh screenshot out/screens/ui_gallery-final.png
+          xcrun simctl terminate "$UDID" az.electra.ipad || true
       - name: Drawing test (text, canvas, icons; run inside the simulator)
         if: always()
         run: |

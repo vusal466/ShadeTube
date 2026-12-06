@@ -22,6 +22,18 @@ target_link_libraries(st_ui PUBLIC st_gfx)
 if(WIN32)
     # Win32 + Direct2D window, the clipboard.
     target_sources(st_ui PRIVATE Clipboard_win.cpp Window_win.cpp)
+elseif(ST_IOS)
+    # iPadOS (docs/ipad/PLAN.md P5): the window is a UIKit view showing cairo frames (docs/ipad/P5-CONTRACT.md); no GTK.
+    target_sources(st_ui PRIVATE
+        Clipboard_uikit.mm
+        FileDialog_uikit.mm
+        Keyboard_uikit.mm
+        NativeMenu_uikit.mm
+        Platform_uikit.mm
+        Touch_uikit.mm
+        Window_uikit.mm WindowUikit.h)
+    target_link_libraries(st_ui PUBLIC "-framework UIKit" "-framework QuartzCore" "-framework CoreGraphics"
+                                       "-framework UniformTypeIdentifiers" "-framework Foundation")
 else()
     # GTK 4: the window (GtkDrawingArea showing cairo frames), the clipboard, file dialogs, the desktop's settings.
     find_package(PkgConfig REQUIRED)

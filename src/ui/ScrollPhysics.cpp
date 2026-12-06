@@ -5,6 +5,14 @@
 
 namespace st::ui {
 
+namespace {
+bool g_touchPixels = false;   // main thread only
+}
+
+bool touchScrollPixels() { return g_touchPixels; }
+ScopedTouchScrollPixels::ScopedTouchScrollPixels(bool on) : prev_(g_touchPixels) { g_touchPixels = on; }
+ScopedTouchScrollPixels::~ScopedTouchScrollPixels() { g_touchPixels = prev_; }
+
 double ScrollPhysics::omegaFor(ScrollFeel f) const {
     switch (f) {
     case ScrollFeel::Wheel: return tuning_.wheelOmega;
@@ -81,6 +89,16 @@ void ScrollPhysics::retarget(double target, double omega, ScrollFeel feel, doubl
 }
 
 bool ScrollPhysics::wheel(float notches, float step, double nowMs) {
+    if (g_touchPixels) {
+        // Direct manipulation (a finger, or its fling): `notches` are DIPs; positive = toward the start, as a notch.
+        if (notches == 0) return false;
+        advance(nowMs);
+        const double before = t_;
+        lastDir_ = 0;
+        streak_ = 0;
+        retarget(t_ - static_cast<double>(notches), tuning_.touchOmega, ScrollFeel::Precision, nowMs);
+        return t_ != before;
+    }
     if (notches == 0 || !(step > 0)) return false;
     advance(nowMs);
     const double n = notches;

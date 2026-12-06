@@ -1,0 +1,30 @@
+# Paste into .github/workflows/ios.yml (job "simulator") after the "Run loop test app" step. build-ios.sh already built
+# build/ios-iphonesimulator-debug/tests/ios/ui_gallery/ui_gallery (tests/ios/CMakeLists.txt: add_subdirectory(ui_gallery)).
+#
+# The app runs inside the simulator but as a process of the Mac (the simulator shares the host's file system), so an
+# absolute path of the runner works as the output directory: the PNG of every step (step-N-name.png) lands in
+# out/screens/ui_gallery and is uploaded with the other artifacts. run-app.sh passes `--script <dir>` through to the app
+# (xcrun simctl launch --console <udid> <bundle id> <args>); the app prints `  ok` / `  FAIL` per check and ends itself
+# with `ui_gallery: all passed` or `ui_gallery: FAILED: <n>` (run-app.sh fails on the word FAILED, the grep on a missing
+# verdict, e.g. a crash).
+      - name: UI gallery (touch, scroll, text, slider, menu on the UIKit window; run inside the simulator)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens/ui_gallery
+          tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/ui_gallery/ui_gallery \
+            --script "$PWD/out/screens/ui_gallery" 2>&1 | tee out/logs/ui_gallery.txt
+          grep -q '^ui_gallery: all passed' out/logs/ui_gallery.txt
+          ls out/screens/ui_gallery | tee out/logs/ui_gallery-shots.txt
+          test "$(ls out/screens/ui_gallery/step-*.png | wc -l)" -ge 8
+      # The app ended itself above; start it again without --script (it just shows the gallery; run-app.sh left it installed),
+      # and take the simulator's own screenshot: what the user sees, the status bar and home indicator included.
+      - name: UI gallery (the simulator's screenshot)
+        if: always()
+        run: |
+          UDID=$(tools/ios/sim.sh boot)
+          xcrun simctl terminate "$UDID" az.electra.ipad >/dev/null 2>&1 || true
+          xcrun simctl launch "$UDID" az.electra.ipad
+          sleep 5
+          tools/ios/sim.sh screenshot out/screens/ui_gallery-final.png
+          xcrun simctl terminate "$UDID" az.electra.ipad || true
