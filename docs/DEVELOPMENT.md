@@ -6375,6 +6375,17 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   the XDG and libsecret files.
 - **`packaging/ios/`**: `Info.plist.in`, `Assets.xcassets` (icon, launch colour) and `make-ipa.sh <executable> <out.ipa>`,
   which builds an unsigned `Payload/Electra.app` zip (`ST_ADHOC=1` signs ad hoc for the simulator).
+- **Main loop on iOS** (`core/GlibRunLoop_ios.mm`): `st::glibrunloop::install()` (main thread, after `Dispatcher::init()`)
+  drives GLib's default main context from UIKit's run loop: a `kCFRunLoopBeforeWaiting` observer prepares and
+  queries the context, a helper thread `g_poll()`s its descriptors, and a run-loop source runs `check` / `dispatch` on
+  the main thread. `Dispatcher::pump` still iterates GLib directly (test programs); do not call it on a main thread that
+  installed the bridge. `tests/ios/runloop_app` proves it inside a UIApplication.
+- **Tests on iOS**: `tests/CMakeLists.txt` `_ios_tests` lists the programs that need only ported modules;
+  `tools/ios/run-tests.sh <build dir>` runs each in the simulator (fresh `SHADETUBE_DATA_DIR` and short `TMPDIR`, the
+  bundled CA file via `SHADETUBE_CA_BUNDLE`, null audio, a time limit) and `tools/ios/run-app.sh <executable>` installs
+  and launches a UIKit test app. APFS refuses file names that are not valid UTF-8, so `userdata_test` skips that part.
+  `Http` takes the CA bundle from the app bundle (`core/CaBundle_ios.mm`), the system proxy comes from CFNetwork
+  (`core/Proxy_ios.mm`).
 
 ## 4. Coding conventions
 

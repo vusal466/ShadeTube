@@ -12,11 +12,11 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 | P2.1 CMake toolchain and switches | done | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47611626656: `build-ios.sh Debug iphonesimulator` and `Release iphoneos` configure and build, 0 warnings | `ST_IOS` is defined as 0/1 for our targets; Windows / Linux / macOS CMake paths unchanged but not re-run by me (their workflows run on push to those branches only) |
 | P2.2 Module lists | done (to lyrics) | 2026-12-06 | same run: st_core, st_catalog, st_musicbrainz, st_spotify, st_youtube, st_ytmusic, st_lyrics, quickjs-ng, YoutubeExplode, qrcodegen, Xiph libraries build for both SDKs | `ST_IOS_<module>` switches; audio, player, gfx, ui, recognize, video, app stay OFF until P4-P7; `ST_BUILD_TESTS` is forced OFF on iOS until P3 |
 | P2.3 App bundle, Info.plist, make-ipa | done | 2026-12-06 | same run: `packaging/ios/make-ipa.sh` made `Electra-check.ipa` from a stand-in executable: Info.plist, `Assets.car` with AppIcon and LaunchBackground, icon PNGs, cacert.pem, fonts.conf (`logs/ipa-contents.txt`, `ipa-assets.txt`) | the icon is a placeholder (bolt in the app's accent colours); the .ipa is not installed anywhere yet |
-| P3.1 Paths_ios | built | 2026-12-06 | compiled into st_core in the run above | pulled forward so st_core builds; not run yet (needs the test app of P3) |
-| P3.2 Secret_ios | built | 2026-12-06 | compiled into st_core in the run above | not run yet: Keychain behaviour in a real app and the derived-key fallback are untested |
-| P3.3 GLib ↔ CFRunLoop main loop | todo | | | |
-| P3.4 HTTP CA bundle, proxy | todo | | | |
-| P3.5 Crash handler, memory stats | todo | | | |
+| P3.1 Paths_ios | built, override tested | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47622951996: the 28 tests run with `SHADETUBE_DATA_DIR` (the override branch) | the container folders (Application Support, Caches, Logs, Documents) are not exercised by any test yet: first use in the app of P6 |
+| P3.2 Secret_ios | built, derived key tested | 2026-12-06 | same run: tests use the derived-key path (`SHADETUBE_DATA_DIR`) | the Keychain path is untested (command-line programs have no Keychain entitlement; needs the app) |
+| P3.3 GLib ↔ CFRunLoop main loop | done | 2026-12-06 | same run, `logs/runloop.txt`: `runloop: ok (10000 closures from 8 threads, 6 timers)` inside a real UIApplication (`tests/ios/runloop_app`, installed and launched in the iPad simulator) | not tested: a long-running load, backgrounding, the app under UIKit event load; `coreport_test` is not in the iOS list (needs `st_embed`) |
+| P3.4 HTTP CA bundle, proxy | done | 2026-12-06 | same run: `sponsorblock_test` fetches `https://sponsor.ajay.app` with `assets/ios/cacert.pem`; `proxy_test` passes (SOCKS5 and HTTP) | `Proxy_ios.mm` (system proxy from CFNetwork) is built but not run; the system exceptions list is ignored; a PAC file is treated as direct |
+| P3.5 Crash handler, memory stats | built | 2026-12-06 | compiled in the run above; `history_test`'s memory part ran (Mach `task_info`) | not tested: a real crash report from the app |
 | P4.1 cairo/Pango/fontconfig on iOS | todo | | | |
 | P4.2 Icons_lunasvg | todo | | | |
 | P5.1 Surface and frames | todo | | | |
