@@ -25,10 +25,10 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 | P5.4 Keyboard and text input | built, partly tested | 2026-12-06 | same run: typed text and Backspace reach the text box (`merhaba ğüş` then `merhaba ğü`) | `STTextInputView` (UITextInput), the on-screen keyboard, IME marked text, hardware keys, UIKeyCommands and the keyboard inset compile but were not run; the IME preview is not shown in the widget (commit only) |
 | P5.5 ui::sys on UIKit | built | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47635060969: compiled and linked (`Platform_uikit.mm`) | reduce motion, contrast, dark/light are read but not exercised; the Sistem theme in `App.cpp` still uses GTK (P6.3) |
 | P5.6 Clipboard, file dialogs, native menu | built | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47635060969: compiled and linked | not run; `filedialog::save` returns a path in Documents/Exports (the document picker cannot export a file written later); picked files arrive as copies in the temporary inbox |
-| P6.1 main_ios, scene delegate | todo | | | |
-| P6.2 App::run, window chrome | todo | | | |
-| P6.3 Gate desktop-only features | todo | | | |
-| P6.4 Lifecycle | todo | | | |
+| P6.1 main_ios, scene delegate | built, runs in the simulator | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47662321647: `Electra` launched in the iPad simulator, connect screen screenshot `app-connect.png` (fonts, icons, top inset right) | classic AppDelegate, no scene manifest; rotation / Split View not exercised |
+| P6.2 App::run, window chrome | built, runs in the simulator | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47662321647: Home screenshot after 15 s (`app-home-ytm.png`): title bar without caption buttons, sidebar, player bar | NowPlayingView / ConnectScreen / Display / Preview ignore bottom and left insets |
+| P6.3 Gate desktop-only features | built | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47662321647: the whole app builds for simulator and device with zero errors | Smtc / AudioFocus / LoginWindow are stubs (P7, P8); `restartApp` text row gating not seen on a screen |
+| P6.4 Lifecycle | built, Home with shelves shown | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47662321647: `--preview` with `openCatalog=ytmusic` seeded: Home with "New albums & singles" and "Trending" shelves from YouTube Music, real covers over the network | background/foreground/memory-warning hooks compiled but not driven; `g_dir_open_with_errno path != NULL` GLib-CRITICAL at startup (source unknown); the XCUITest search check is not done (P10) |
 | P7.1 Audio output, AVAudioSession | todo | | | |
 | P7.2 Decoding, streaming, downloads tests | todo | | | |
 | P7.3 Smtc_ios (lock screen) | todo | | | |
