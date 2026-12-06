@@ -371,7 +371,7 @@ static void testRecords(const fs::path& dir) {
     CHECK(!dlrec::findLossyPath(toUtf8((dir / L"nothing\uFFFD.mp3").wstring())).has_value());
     CHECK(!dlrec::findLossyPath(toUtf8(song.wstring() + L"x")).has_value());
     CHECK(!dlrec::findLossyPath("C:\\Music\\fine.mp3").has_value());   // no U+FFFD: not looked for
-#else
+#elif !defined(__APPLE__)   // APFS refuses names that are not valid UTF-8 (macOS, iOS)
     // Linux: names whose bytes aren't valid UTF-8 (another tool's, or a Windows name cut inside an emoji on a shared
     // drive) read back with U+FFFD for each bad sequence, so a record holding that reading names no file.
     const fs::path album = dir / "Album \xF0\x9F";            // an emoji's first two bytes

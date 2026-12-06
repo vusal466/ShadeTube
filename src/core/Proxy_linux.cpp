@@ -123,7 +123,13 @@ Problem classify(CURL* h, CURLcode code, const Config& c, bool& worked, std::str
     curl_off_t pretransfer = 0;
     curl_easy_getinfo(h, CURLINFO_PRETRANSFER_TIME_T, &pretransfer);
     const bool forwarded = c.mode == Mode::Http && connectCode == 0;   // plain http: the request itself goes to the proxy
-    if (code == CURLE_OK || (pretransfer > 0 && !(forwarded && status == 0))) {
+    // Newer libcurl (8.x) stamps the pre-transfer time before a SOCKS5 handshake or a connection to the proxy has
+    // failed, so these two errors are the proxy's whatever that time says.
+    bool proxyPhase = code == CURLE_COULDNT_CONNECT;
+#if LIBCURL_VERSION_NUM >= 0x074900
+    proxyPhase = proxyPhase || code == CURLE_PROXY;
+#endif
+    if (code == CURLE_OK || (pretransfer > 0 && !(forwarded && status == 0) && !proxyPhase)) {
         worked = true;
         return Problem::None;
     }
