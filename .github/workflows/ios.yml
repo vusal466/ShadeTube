@@ -170,6 +170,14 @@ jobs:
           xcrun assetutil --info build/ipa-check/x/Payload/Electra.app/Assets.car | grep -E '"Name" : "AppIcon"|"Name" : "LaunchBackground"' |
             tee out/logs/ipa-assets.txt
           grep -q AppIcon out/logs/ipa-assets.txt
+      # What the simulator's apps left when they crashed (the run-app steps above print only their console).
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p out/logs/crash
+          cp ~/Library/Logs/DiagnosticReports/*.ips out/logs/crash/ 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/*.crash out/logs/crash/ 2>/dev/null || true
+          ls -la out/logs/crash | tee out/logs/crash-list.txt
       - name: Dependencies cache (save)
         if: always()
         uses: actions/cache/save@v4
