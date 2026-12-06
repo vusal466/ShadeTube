@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 
 namespace st::gfx {
@@ -118,8 +119,17 @@ bool parseNumber(std::string_view s, float& out) {
     while (!s.empty() && s.front() == ' ') s.remove_prefix(1);
     while (!s.empty() && s.back() == ' ') s.remove_suffix(1);
     if (s.empty()) return false;
+#if defined(ST_IOS) && ST_IOS
+    // The iOS 26 SDK marks floating-point std::from_chars unavailable below iOS 26 (deployment target 17): strtof, in the
+    // "C" locale the app never leaves.
+    const std::string text(s);
+    char* end = nullptr;
+    out = std::strtof(text.c_str(), &end);
+    return end == text.c_str() + text.size() && std::isfinite(out);
+#else
     const auto r = std::from_chars(s.data(), s.data() + s.size(), out);
     return r.ec == std::errc{} && r.ptr == s.data() + s.size() && std::isfinite(out);
+#endif
 }
 
 int hexDigit(char c) {
