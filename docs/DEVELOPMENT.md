@@ -6394,6 +6394,15 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   `tests/ios/gfx/gfx_test <assets> <out dir>` (run with `sim.sh spawn`, `FONTCONFIG_FILE=assets/ios/fonts.conf`) checks text,
   canvas, every icon and the logo recolor and writes PNG sheets to `out/screens`. It is not in `_ios_tests` (it needs
   arguments); the CI step "Drawing test" runs it.
+- **`ui::Window` on UIKit** (`ST_IOS_ui`; docs/ipad/P5-CONTRACT.md, `ui/WindowUikit.h`): `Window_uikit.mm` is `Window_gtk.cpp` for
+  UIKit: an `STCanvasView` per window (cairo frames shown as a `CGImage` layer, one shared `CADisplayLink` that runs only while a
+  window needs a frame; the GLib frame pump of the GTK window decides), added to the host view (`uikit::setHostView`, the
+  view of `STRootViewController`). `Window::safeInsets()` / `contentInsets()` (safe area, keyboard) are in DIPs. `Touch_uikit.mm`
+  turns touches into the desktop pointer events (tap = click; a pan scrolls with `ScopedTouchScrollPixels`: 1:1, then a fling,
+  unless the pressed widget has `touchDrag`; long press = hold or right click); `Keyboard_uikit.mm` maps hardware keys to the VK
+  codes and hosts the `UITextInput` view; `Platform_uikit.mm`, `Clipboard_uikit.mm`, `FileDialog_uikit.mm` are the services.
+  `tests/ios/ui_gallery --script <dir>` drives all of it with injected input and writes `step-N-*.png`. An app that ends itself
+  under `simctl launch --console` must wait ~1.5 s after its last print or the console relay drops the tail.
 
 ## 4. Coding conventions
 
