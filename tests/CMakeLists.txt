@@ -23,12 +23,12 @@ endif()
 #                                                the Mach-O .incbin form on iOS too: check with the first run)
 #   desktop, login, smtc                         GTK / WebKit / MPRIS (st_linux)
 #   remote                                       app/RemoteServer.cpp includes <net/if_arp.h>, which the iOS SDK lacks
+#   audio                                        online only (YouTube asks the CI runner to sign in: "not a bot")
 #   liveaudio                                    its mock Icecast server is a Python script (no Python in the simulator)
 #   ytmhistory/ytmsync are in: they need only core + GLib (SHA-1)
 set(_ios_tests
     accounts
     altsource
-    audio
     audiobooks
     audiocache
     audiodsp

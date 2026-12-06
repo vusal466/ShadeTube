@@ -6419,6 +6419,21 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   remote and cancel work (they are for the exit). `applicationWillEnterForeground`: network reset, Spotify token refresh, theme.
   Memory warning: in the background the release hooks of a hidden window run at once (image cache, icons, `Device::release`),
   on screen only what is not painted.
+- **Audio on iOS** (P7; `audio/AudioSession_ios.{h,mm}`, `app/AudioFocus_ios.mm`, `app/Smtc_ios.mm`): miniaudio's Core Audio
+  backend (RemoteIO) plays; `MiniaudioOutput`'s context sets the session category to playback and calls
+  `audio::session::activate()` (category `.playback`, mode default, no mixing, `setActive`; once, under a mutex), which also
+  registers the observers for interruptions, route changes and media services resets. `Info.plist` has `UIBackgroundModes`
+  `audio`. AudioFocus: an interruption is the "call" (`CallStarted`; `CallEnded` only with `.shouldResume`), and on iOS the call
+  rule is always "pause" (`AudioFocusUi::applyOptions`; the Ayarlar row is hidden like on macOS); a route change that moves the
+  output to another port (UID) is `DefaultChanged`, personal = headphones, headset, Bluetooth A2DP / LE / HFP, AirPlay, so
+  headphones out pauses through the usual rules. Smtc is `Smtc_mac.mm` with UIImage artwork; `init()` activates the session
+  first (the lock screen card and the remote commands belong to the app with an active playback session); skip-by-seconds is
+  disabled. `CurlCommon::setCommon` gives the audio streams the app's CA bundle (`http::caBundlePath`). miniaudio fix: its
+  `mach_absolute_time` timer (chosen on iOS because `MAC_OS_X_VERSION_MIN_REQUIRED` is undefined there) divided integers, so the
+  null device's clock moved in whole seconds and every engine test waited forever; one cast in `external/miniaudio/miniaudio.h`.
+  Dev: with `--play "Artist - Title"` the app prints `electra: output <Hz>, <ch>, buffer <ms>, route <ports>` once and
+  `electra: playback <status> <pos>/<dur> ms` every second (CI: `tools/ios/check-playback.sh`). `tests/ios/audio_out` feeds the
+  output for 3 s + 2 s with the null backend and with Core Audio and checks the device takes audio at real time.
 
 ## 4. Coding conventions
 

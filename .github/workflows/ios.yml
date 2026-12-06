@@ -191,6 +191,17 @@ jobs:
         run: |
           set -o pipefail
           ./build-ios.sh Release iphoneos 2>&1 | tee out/logs/build-device.txt
+      - name: Electra.ipa (device build, unsigned; Sideloadly / AltStore sign it on install)
+        run: |
+          set -o pipefail
+          mkdir -p out/ipa
+          packaging/ios/make-ipa.sh build/ios-iphoneos-release/bin/Electra out/ipa/Electra.ipa 0.1.0 "${{ github.run_number }}"
+          ls -la out/ipa/Electra.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Electra-ipa
+          path: out/ipa/Electra.ipa
+          if-no-files-found: error
       # A stand-in executable: the real app comes with P6. Checks the bundle, the icon and the zip.
       - name: Packaging check (.ipa)
         run: |

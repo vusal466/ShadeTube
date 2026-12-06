@@ -666,27 +666,34 @@ void testPlayer(const fs::path& tmp) {
         {
             const Track oa = Tms("oa", 3000), ob = Tms("ob", 1200), oc = Tms("oc", 1200);
             OplockedFile held(files["ob"]);
-            CHECK(held.granted());
-            bool sawPlaying = false, waitingOnA = false;
-            player.onChanged = [&] {
-                const Track* t = player.current();
-                if (!t || t->id != "oa") return;
-                if (player.status() == Status::Playing) sawPlaying = true;
-                else if (sawPlaying && player.status() == Status::Buffering) waitingOnA = true;   // ended, "ob" not ready
-            };
-            started.clear();
-            error.clear();
-            errors = 0;
-            player.playContext({oa, ob, oc}, 0, {"handoff", L"Test"});
-            CHECK(pumpUntil([&] { return held.breaking(); }, 6000));   // the preload opens "ob" and waits
-            CHECK(pumpUntil([&] { return waitingOnA; }, 8000));
-            CHECK(started.size() == 1 && player.current() && player.current()->id == "oa");
-            held.releaseEmptied();
-            CHECK(pumpUntil([&] { return started.size() >= 3; }, 8000));
-            CHECK((started == std::vector<std::string>{"oa", "ob", "oc"}));
-            CHECK(error.rfind(L"Dosya okunamadı", 0) == 0 && errors == 1);
-            CHECK(pumpUntil([&] { return player.status() == Status::Idle; }, 8000));   // "oc" played to the end
-            player.onChanged = nullptr;
+#ifdef __APPLE__
+            // Darwin has no file leases (F_SETLEASE): nothing can hold the engine's open of "ob" back.
+            if (!held.granted()) std::printf("        skipped: no file leases on this system\n");
+            else
+#endif
+            {
+                CHECK(held.granted());
+                bool sawPlaying = false, waitingOnA = false;
+                player.onChanged = [&] {
+                    const Track* t = player.current();
+                    if (!t || t->id != "oa") return;
+                    if (player.status() == Status::Playing) sawPlaying = true;
+                    else if (sawPlaying && player.status() == Status::Buffering) waitingOnA = true;   // ended, "ob" not ready
+                };
+                started.clear();
+                error.clear();
+                errors = 0;
+                player.playContext({oa, ob, oc}, 0, {"handoff", L"Test"});
+                CHECK(pumpUntil([&] { return held.breaking(); }, 6000));   // the preload opens "ob" and waits
+                CHECK(pumpUntil([&] { return waitingOnA; }, 8000));
+                CHECK(started.size() == 1 && player.current() && player.current()->id == "oa");
+                held.releaseEmptied();
+                CHECK(pumpUntil([&] { return started.size() >= 3; }, 8000));
+                CHECK((started == std::vector<std::string>{"oa", "ob", "oc"}));
+                CHECK(error.rfind(L"Dosya okunamadı", 0) == 0 && errors == 1);
+                CHECK(pumpUntil([&] { return player.status() == Status::Idle; }, 8000));   // "oc" played to the end
+                player.onChanged = nullptr;
+            }
         }
 
         // The audio device goes away (held exclusively by another app, unplugged): one toast, the item waits where it
