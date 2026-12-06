@@ -1957,13 +1957,11 @@ void App::iosTick() {
             if (st == player::Status::Playing && !formatSaid) {
                 formatSaid = true;
                 const auto f = audio::session::format();
-                fprintf(stderr, "electra: output %.0f Hz, %d ch, buffer %.1f ms, route %s
-", f.sampleRate, f.channels, f.bufferMs,
+                fprintf(stderr, "electra: output %.0f Hz, %d ch, buffer %.1f ms, route %s\n", f.sampleRate, f.channels, f.bufferMs,
                         audio::session::describeRoute().c_str());
             }
             static const char* const names[] = {"idle", "resolving", "buffering", "playing", "paused", "error"};
-            fprintf(stderr, "electra: playback %s %lld/%lld ms
-", names[static_cast<int>(st)],
+            fprintf(stderr, "electra: playback %s %lld/%lld ms\n", names[static_cast<int>(st)],
                     static_cast<long long>(player_->positionMs()), static_cast<long long>(player_->durationMs()));
             fflush(stderr);
         }
