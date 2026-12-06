@@ -2061,6 +2061,10 @@ void initTogether() {
         if (g.role == Role::Host) suspendHost();
         else if (g.role == Role::Guest) leaveGuest(Leave::Exit);
     });
+    // iPadOS, the app goes to the background: the host's room is written now (resumeAtStartup finds it); nothing is left.
+    ctx().backgroundHooks.push_back([] {
+        if (g.role == Role::Host) saveHost(false);
+    });
     // A room kept by the last run (after the player restored its queue: posted).
     Dispatcher::post([] { resumeAtStartup(); });
 

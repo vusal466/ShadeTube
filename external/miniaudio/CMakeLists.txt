@@ -15,4 +15,10 @@ if(APPLE)
     target_compile_definitions(miniaudio PUBLIC MA_NO_RUNTIME_LINKING)
     target_link_libraries(miniaudio PUBLIC "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
 endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # iOS: miniaudio's Core Audio backend talks to AVAudioSession through Objective-C, so the one source file is compiled
+    # as Objective-C (miniaudio's documentation, "macOS and iOS"), with ARC (its __bridge macros follow __has_feature).
+    set_source_files_properties(miniaudio.c PROPERTIES COMPILE_OPTIONS "-x;objective-c;-fobjc-arc")
+    target_link_libraries(miniaudio PUBLIC "-framework Foundation" "-framework AVFoundation")
+endif()
 set_target_properties(miniaudio PROPERTIES POSITION_INDEPENDENT_CODE ON)

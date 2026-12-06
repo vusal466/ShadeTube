@@ -233,9 +233,13 @@ std::vector<Item> staticItems() {
         {"storage", tr(L"Kitaplık ve depolama")},
         {"about", tr(L"Hakkında ve güncellemeler")},
     };
-    for (const auto& [id, name] : sections)
+    for (const auto& [id, name] : sections) {
+#if defined(ST_IOS) && ST_IOS
+        if (std::string_view(id) == "window") continue;   // iPadOS: no "Pencere ve sistem" card (tray, mini player, autostart)
+#endif
         items.push_back(commandItem(std::string("settings:") + id, name, tr(L"Ayarlar"), "settings",
                                     [id = std::string(id)] { ctx().router->navigate({RouteKind::Settings, id}); }));
+    }
     items.push_back(commandItem("theme:dark", tr(L"Koyu tema"), tr(L"Görünüm"), "palette", [] { setThemeMode(ThemeMode::Dark); }));
     items.push_back(commandItem("theme:light", tr(L"Açık tema"), tr(L"Görünüm"), "palette", [] { setThemeMode(ThemeMode::Light); }));
     items.push_back(commandItem("theme:system", tr(L"Sistem teması"), tr(L"Görünüm"), "palette",

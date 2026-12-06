@@ -166,6 +166,10 @@ struct AppContext {
     std::vector<std::function<void(const catalog::Track&)>> trackChangedHooks; // a new track started
     std::vector<std::function<void()>> housekeepingHooks;                      // every ~2 s (+ periodic saves)
     std::vector<std::function<void()>> persistHooks;                           // save everything (exit)
+    // iPadOS: the app goes to the background (App::enteredBackground). Only what persistHooks do without ending anything: a
+    // save of state that is not written on every change. The persistHooks themselves also leave rooms, stop servers and
+    // cancel work, so they stay for the exit. Unused elsewhere.
+    std::vector<std::function<void()>> backgroundHooks;
     // Several Spotify accounts (app/Accounts): right before the active account changes (save what belongs to it to
     // accounts::dataDir(), drop work in flight for it) and right after (load the new account's files from there).
     std::vector<std::function<void()>> accountLeaveHooks;

@@ -519,7 +519,11 @@ private:
 #endif
         }
 
-#ifdef _WIN32
+#if defined(ST_IOS) && ST_IOS
+        // iPadOS: no tray, mini player, autostart or song notification (docs/ipad/PLAN.md P6.3): no card at all (the
+        // block below is built for no one).
+        if (false)
+#elif defined(_WIN32)
         c = card("window", "mini-player", tr(L"Pencere ve sistem"),
                  tr(L"Sistem tepsisi, mini oynatıcı, Windows ile başlat"));
 #else
@@ -950,6 +954,7 @@ private:
         buildYtmHistoryRows(c, rebuilder());   // the YouTube Music history (app/YtmHistoryUi.cpp)
         buildYtmSyncRows(c, rebuilder());      // its sync of likes and playlists (app/YtmSyncUi.cpp)
 
+#if !(defined(ST_IOS) && ST_IOS)   // iPadOS: no Discord (no IPC socket to the desktop client)
         settingsSubheading(c, L"Discord");
         toggle(c, tr(L"Discord'da göster"),
                tr(L"Çalan şarkı Discord profilinde \"dinliyor\" olarak görünür. Discord kapalıysa hiçbir şey "
@@ -985,6 +990,7 @@ private:
         };
         appId->onChange = [apply](const std::wstring& v) { apply(v, false); };
         appId->onSubmit = [apply](const std::wstring& v) { apply(v, true); };
+#endif
 
         buildProxyRows(c, rebuilder());
     }
@@ -1069,6 +1075,11 @@ private:
             ui::Menu::open(ctx().window, {r.x, r.bottom() + 4}, std::move(items));
         };
         if (std::string_view(target.code) != i18n::code()) {
+#if defined(ST_IOS) && ST_IOS
+            // iPadOS: an app cannot start itself again; the user closes it (app switcher) and opens it.
+            c->add<SettingRow>(std::wstring(target.name),
+                               tr(L"Yeni dil uygulama kapatılıp yeniden açılınca uygulanır."));
+#else
             auto* again = c->add<SettingRow>(std::wstring(target.name),
                                              tr(L"Yeni dil ShadeTube yeniden başlatılınca uygulanır."));
             auto* restart = again->control<Button>(170.f, ButtonKind::Primary, tr(L"Yeniden başlat"), "refresh");
@@ -1076,6 +1087,7 @@ private:
                 Settings::get().save();
                 if (ctx().restartApp) ctx().restartApp();
             };
+#endif
         }
     }
 

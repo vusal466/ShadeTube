@@ -257,6 +257,9 @@ void groupLabel(ui::Column* c, std::wstring text) {
 } // namespace
 
 void buildStartupRows(ui::Column* c, const std::function<void()>& rebuild) {
+#if defined(ST_IOS) && ST_IOS
+    return;   // iPadOS: no autostart and no tray to start into (the "Pencere ve sistem" card is not built either)
+#endif
     auto& s = Settings::get();
     const bool blocked = s.startWithWindows && autostart::disabledByWindows();
 #ifdef _WIN32

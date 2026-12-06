@@ -6,7 +6,9 @@
 #include "app/WinCompat_linux.h"   // the Win32 names of the dev switches (GetEnvironmentVariableW...)
 
 #include <gio/gio.h>
+#if !(defined(ST_IOS) && ST_IOS)   // iPadOS: no GTK (the system's look and motion settings come from ui::sys)
 #include <gtk/gtk.h>
+#endif
 #include <malloc.h>
 #include <cstring>
 #endif
@@ -36,7 +38,7 @@
 #include "app/Shell.h"
 #include "app/SmartShuffle.h"
 #include "app/Smtc.h"
-#ifdef __APPLE__
+#if defined(__APPLE__) && !(defined(ST_IOS) && ST_IOS)
 #include "app/MacMenu.h"
 #endif
 #include "app/Social.h"
@@ -110,6 +112,9 @@ bool systemUsesLightTheme() {
                                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size);
     return st != ERROR_SUCCESS || value != 0;   // no value: Windows' default app mode is light
 }
+#elif defined(ST_IOS) && ST_IOS
+// iPadOS: Settings > Display > Light / Dark, as the window scene's trait collection says (ui/Platform_uikit.mm).
+bool systemUsesLightTheme() { return !ui::sys::systemDark(); }
 #else
 namespace {
 // The desktop's interface settings (GNOME and the desktops that follow its schema): null when not installed.
@@ -193,7 +198,11 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
     c.themeOverride = options_.theme;   // main.cpp already loaded the palette for it
     c.applyTheme = [this] { applyTheme(); };
     c.restartApp = [this] { restart(); };
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS: quitting is not a user action (no "Çıkış" entry, no signal handler): the features offer it only while set.
+#else
     c.quitApp = [this] { quit(); };
+#endif
 
     // Scrobbling (Last.fm / ListenBrainz) + Discord Rich Presence. Created before showShell(): restoreSession()
     // notifies the player there, which already syncs Discord; SettingsPage may also be the start route.
@@ -363,6 +372,13 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
     ui::Window::setTooltipHintResolver([](std::string_view id) { return commands::shortcutHint(id); });
 
     window_->onKey = [this](const ui::KeyEvent& e) { return handleKey(e); };
+#if defined(ST_IOS) && ST_IOS
+    // The safe area / the on-screen keyboard changed: the shell lays out below the status bar, above the home indicator.
+    window_->onInsetsChanged = [this] {
+        if (shell_) shell_->requestLayout();
+        window_->invalidate();
+    };
+#endif
     window_->onCtrlWheel = [](float delta) { return display::onCtrlWheel(delta); };   // zoom
     display::scheduleKeysDemo();   // SHADETUBE_KEYS_DEMO (dev)
     overlaydemo::schedule();       // SHADETUBE_OVERLAY_DEMO (dev)
@@ -451,6 +467,14 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
             }
         }
     };
+#elif defined(ST_IOS) && ST_IOS
+    // iPadOS: one handler for the interface style (the "Sistem" theme) and Reduce Motion / Increase Contrast / Reduce
+    // Transparency (the seek wave and the micro-interactions follow at once). Removed in ~App.
+    ui::sys::setSystemAppearanceHandler([this] {
+        ui::motion::refreshSystemAnimations();
+        if (themeMode() == ThemeMode::System) applyTheme();
+        if (ctx().window) ctx().window->invalidate();
+    });
 #else
     // The desktop's animations switched (gtk-enable-animations): the seek wave and the micro-interactions follow at once.
     if (GtkSettings* gs = gtk_settings_get_default())
@@ -518,7 +542,7 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
 #else
     smtc_->init(nullptr);   // MPRIS on the session bus: the desktop's media keys and controls
 #endif
-#ifdef __APPLE__
+#if defined(__APPLE__) && !(defined(ST_IOS) && ST_IOS)
     mac::installMenu();     // ⌘Q, ⌘, ⌘H, ⌘M (GTK sets up no menu bar without a registered application)
 #endif
 
@@ -540,7 +564,12 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
         if (mini_) mini_->window()->invalidate();
     };
     c.showMatchPicker = [](const catalog::Track& t) { showMatchPicker(t); };
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS: no mini player (a second window has no meaning on an iPad): the buttons and entries that need it hide
+    // while openMiniPlayer is empty.
+#else
     c.openMiniPlayer = [this] { openMini(); };
+#endif
 
     // Notification-area icon for the whole app lifetime (see Tray.h for why it is not only shown while hidden).
     tray_ = std::make_unique<Tray>(!gfx::Theme::get().isLight());
@@ -801,6 +830,8 @@ App::~App() {
     windowIcon_.reset();   // the class icon back while the window still exists
     winshell::clearWindowIdentity(window_->hwnd());
     RemovePropW(window_->hwnd(), kExitingProp);
+#elif defined(ST_IOS) && ST_IOS
+    ui::sys::setSystemAppearanceHandler({});   // it captures this
 #else
     if (GSettings* s = interfaceSettings()) g_signal_handlers_disconnect_by_data(s, this);
     if (GtkSettings* gs = gtk_settings_get_default()) g_signal_handlers_disconnect_by_data(gs, this);
@@ -1713,6 +1744,13 @@ void App::persist() {
     Settings::get().save();
 }
 
+#if defined(ST_IOS) && ST_IOS
+// iPadOS: UIKit runs the main thread's loop (main_ios.mm); the periodic work goes on as timers (startIosClock, below).
+int App::run() {
+    startIosClock();
+    return 0;
+}
+#else
 int App::run() {
     const double start = ui::frame::realNow();
     double nextHousekeeping = start + 2000;
@@ -1853,5 +1891,144 @@ int App::run() {
     housekeeping();
     return 0;
 }
+#endif
+
+#if defined(ST_IOS) && ST_IOS
+// ---------------------------------------------------------------------------------------------------
+// iPadOS (docs/ipad/PLAN.md P6.2, P6.4). The Linux loop above cannot run: UIKit owns the main thread's run loop and
+// GLib's context is driven from it (core/GlibRunLoop_ios). What the loop did between iterations goes on here as one
+// 250 ms Dispatcher timer; the windows' frames are the display link's (ui/Window_uikit.mm).
+
+struct App::IosClock {
+    double start = 0;
+    double nextHousekeeping = 0, nextSmtc = 0, nextSponsor = 0;   // ui::frame::realNow() of the next run
+    bool shot = false, themeSwitched = false, toasted = false, finished = false;
+    std::optional<std::pair<gfx::Point, double>> hoverAt;
+};
+
+void App::startIosClock() {
+    iosClock_ = std::make_shared<IosClock>();
+    IosClock& k = *iosClock_;
+    k.start = ui::frame::realNow();
+    k.nextHousekeeping = k.start + 2000;
+    k.nextSmtc = k.start + 1000;
+    k.nextSponsor = k.start;
+    k.themeSwitched = options_.themeSwitchAtMs <= 0;
+    k.toasted = options_.toastAtMs <= 0 || options_.toastText.empty();
+    // Dev: SHADETUBE_HOVER_AT=x,y[@ms] (see the loop above).
+    if (wchar_t v[64] = {}; GetEnvironmentVariableW(L"SHADETUBE_HOVER_AT", v, 64) > 0) {
+        float x = 0, y = 0, ms = 2000;
+        if (swscanf_s(v, L"%f,%f@%f", &x, &y, &ms) >= 2) k.hoverAt.emplace(gfx::Point{x, y}, ms);
+    }
+    scheduleIosTick();
+}
+
+void App::scheduleIosTick() {
+    Dispatcher::postDelayed(std::chrono::milliseconds(250), [this, ref = life_.ref()] {
+        if (!ref.expired()) iosTick();
+    });
+}
+
+// One pass of the loop's body (the part that is not waiting).
+void App::iosTick() {
+    if (!iosClock_) return;
+    IosClock& k = *iosClock_;
+    if (!running_) {
+        // quit() or the dev capture ended it: what the loop did after its last pass, then main_ios.mm ends the process.
+        if (k.finished) return;
+        k.finished = true;
+        housekeeping();
+        if (onFinished) Dispatcher::post([fn = onFinished] { fn(); });   // outside this timer: the app may be destroyed by it
+        return;
+    }
+    const double now = ui::frame::realNow();
+    if (now >= k.nextHousekeeping) {
+        housekeeping();
+        k.nextHousekeeping = now + 2000;
+    }
+    if (now >= k.nextSmtc) {
+        if (player_ && player_->isPlaying()) syncSmtc();   // the Now Playing timeline (Smtc_ios)
+        syncThumbBar();
+        k.nextSmtc = now + 1000;
+    }
+    if (now >= k.nextSponsor) {
+        sponsorTick();
+        k.nextSponsor = now + 250;
+    }
+    syncAccentIcons();
+    if (k.hoverAt && now - k.start >= k.hoverAt->second) {   // dev: SHADETUBE_HOVER_AT
+        window_->simulateHover(k.hoverAt->first);
+        k.hoverAt.reset();
+    }
+    if (!k.toasted && now - k.start >= options_.toastAtMs) {
+        k.toasted = true;
+        std::wstring text = options_.toastText;
+        const bool hidden = text[0] == L'~';   // (the tray state does not exist here: the toast is sent three times)
+        if (hidden) text.erase(0, 1);
+        const bool error = !text.empty() && text[0] == L'!';
+        if (error) text.erase(0, 1);
+        for (int i = 0; i < (hidden ? 3 : 1); ++i) toast(text, error);
+    } else if (!k.themeSwitched && now - k.start >= options_.themeSwitchAtMs) {
+        k.themeSwitched = true;
+        ctx().themeOverride = options_.themeSwitchTo;
+        applyTheme();
+    } else if (options_.screenshotAfterMs > 0 && !k.shot && now - k.start >= options_.screenshotAfterMs) {
+        k.shot = true;
+        captureScreenshot();   // running_ = false: the next pass ends the app
+    }
+    scheduleIosTick();
+}
+
+void App::enteredBackground() {
+    // What quit() / ~App do to keep the user's state, without ending anything: persist() would also run the persist hooks,
+    // which leave the listen-together room, stop the phone remote and cancel running work (they are for the exit).
+    ST_LOG_INFO("app", "background: saving");
+    if (options_.screenshotAfterMs > 0) return;   // a dev capture leaves the saved state alone
+    try {
+        housekeeping();   // saves what is dirty (settings, library, downloads, the features' own saves) and runs the hooks
+        if (player_) player_->saveSession();
+        ctx().library.saveIfDirty(/*now=*/true);
+        ctx().downloads.saveIfDirty(/*now=*/true);
+        if (matcher_) matcher_->flush();
+        if (audioCache_) audioCache_->flush();
+        maxtracks::save();
+        maxcheck::persist();
+        for (auto& hook : ctx().backgroundHooks) hook();
+        Settings::get().save();
+    } catch (const std::exception& e) {
+        ST_LOG_ERROR("app", "background: saving failed: {}", e.what());
+    }
+}
+
+void App::willEnterForeground() {
+    ST_LOG_INFO("app", "foreground: refreshing");
+    http::networkChanged();   // pooled connections and cached names may be dead after a long suspension
+    if (session_) {
+        session_->networkChanged();   // a connect / token renewal waiting for its next try goes now
+        session_->maybeRefresh();     // the token (expired while suspended)
+    }
+    if (themeMode() == ThemeMode::System) applyTheme();   // the system's light / dark may have changed meanwhile
+    if (window_) window_->invalidate();
+}
+
+void App::memoryWarning(bool inBackground) {
+    auto& device = gfx::Device::get();
+    if (inBackground) {
+        // Nobody sees the app: the same as a window hidden for a while (manageMemory), at once.
+        const uint64_t before = mem::take().privateCommit;
+        gfx::ImageCache::get().trim(0.f);
+        gfx::Icons::clear();
+        if (device.ready()) device.release();   // the baked pictures' release hooks, then the allocator's pages
+        ST_LOG_WARN("mem", "memory warning (background): graphics released, commit {} -> {} MB", before >> 20,
+                    mem::take().privateCommit >> 20);
+    } else {
+        // On screen: what is not painted (manageMemory's low-memory response).
+        gfx::ImageCache::get().trim(0.f, true);
+        device.trim();
+        ST_LOG_WARN("mem", "memory warning: caches trimmed");
+    }
+}
+
+#endif   // ST_IOS
 
 } // namespace st::app

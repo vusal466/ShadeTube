@@ -43,8 +43,20 @@ public:
     void setNowPlayingMode(bool on);
     void layout() override;
     void paint(Canvas& c) override;
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS: the status bar's height (Window::contentInsets().top). The row's content sits below it; it has no caption
+    // buttons and no drag region.
+    void setTopInset(float dip) {
+        if (topInset_ == dip) return;
+        topInset_ = dip;
+        requestLayout();
+    }
+#endif
 
 private:
+#if defined(ST_IOS) && ST_IOS
+    float topInset_ = 0;
+#endif
     float captionWidth() const;   // room for the caption buttons at the right: ours, or Windows' (Window::systemCaptionWidth)
     ui::Button *back_, *forward_, *collapse_;
     ui::Button* friends_;   // "Arkadaş etkinliği" (only with a Spotify session)

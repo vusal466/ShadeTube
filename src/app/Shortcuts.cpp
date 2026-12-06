@@ -73,9 +73,11 @@ constexpr Action kActions[] = {
      Category::View, "Ctrl+Shift+Left", kRepeat, "chevron-left"},
     {"lyrics-later", [] { return tr(L"Sözleri 0,25 sn geç göster"); },
      Category::View, "Ctrl+Shift+Right", kRepeat, "chevron-right"},
+#if !(defined(ST_IOS) && ST_IOS)   // iPadOS: no mini player, no global hotkeys
     {"mini-player", [] { return tr(L"Mini oynatıcı"); }, Category::View, "Ctrl+Shift+M", kGlobal | kMini, "mini-player"},
     {"show-window", [] { return tr(L"ShadeTube'u göster / gizle"); },
      Category::View, "", kGlobal | kGlobalOnly, "restore"},
+#endif
     {"toggle-theme", [] { return tr(L"Koyu / açık tema"); }, Category::View, "", 0, "palette"},
     // "Arayüz ölçeği" (app/Display): also while typing, like a browser's zoom keys.
     {"zoom-in", [] { return tr(L"Arayüzü büyüt"); }, Category::View, "Ctrl+Plus", kInText, "plus"},
@@ -83,9 +85,11 @@ constexpr Action kActions[] = {
     {"zoom-reset", [] { return tr(L"Arayüz ölçeğini sıfırla"); }, Category::View, "Ctrl+0", kInText, "refresh"},
     {"compact-lists", [] { return tr(L"Sıkı / rahat liste görünümü"); }, Category::View, "", 0, "list"},
     // Mini player modes (app/MiniPlayer): switch it, or from the main window open it in that mode.
+#if !(defined(ST_IOS) && ST_IOS)
     {"mini-strip", [] { return tr(L"Mini oynatıcı: şerit"); }, Category::View, "Ctrl+1", kGlobal | kMini, "mini-strip"},
     {"mini-square", [] { return tr(L"Mini oynatıcı: kare"); }, Category::View, "Ctrl+2", kGlobal | kMini, "mini-square"},
     {"mini-wide", [] { return tr(L"Mini oynatıcı: geniş"); }, Category::View, "Ctrl+3", kGlobal | kMini, "mini-wide"},
+#endif
 #ifdef _WIN32
     // Linux: GTK 4 has no "always on top": no such action (the palette, Ayarlar › KLAVYE and the keys leave it out).
     {"mini-on-top", [] { return tr(L"Mini oynatıcı: her zaman üstte"); }, Category::View, "Ctrl+T", kMini, "pin"},

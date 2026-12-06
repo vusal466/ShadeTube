@@ -1,11 +1,14 @@
 #include "audio/ParametricEq.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <charconv>
 #include <cmath>
 #include <complex>
 #include <format>
+#include <cstdlib>
 #include <numbers>
+#include <string>
 
 namespace st::audio {
 
@@ -46,9 +49,32 @@ std::vector<std::string_view> tokens(std::string_view s) {
 std::optional<double> number(std::string_view t) {
     if (!t.empty() && t.front() == '+') t.remove_prefix(1);
     double v = 0;
+#if defined(ST_IOS) && ST_IOS
+    // Floating-point std::from_chars is marked unavailable below iOS 26 (the deployment target is 17): strtod on a
+    // copy (the "C" locale), restricted to what from_chars takes: [-]digits[.digits][e[+-]digits], no whitespace,
+    // no hex, no inf / nan.
+    {
+        size_t i = (!t.empty() && t.front() == '-') ? 1 : 0;
+        const bool digit = i < t.size() && t[i] >= '0' && t[i] <= '9';
+        const bool dotDigit = i + 1 < t.size() && t[i] == '.' && t[i + 1] >= '0' && t[i + 1] <= '9';
+        if (!digit && !dotDigit) return std::nullopt;
+        if (i + 1 < t.size() && t[i] == '0' && (t[i + 1] == 'x' || t[i + 1] == 'X')) {
+            v = i ? -0.0 : 0.0;   // from_chars reads the "0" of "0x1p3" and stops
+        } else {
+            const std::string copy(t);
+            char* end = nullptr;
+            errno = 0;
+            v = std::strtod(copy.c_str(), &end);
+            if (end == copy.c_str() || errno == ERANGE) return std::nullopt;
+        }
+        if (!std::isfinite(v)) return std::nullopt;
+        return v;
+    }
+#else
     const auto r = std::from_chars(t.data(), t.data() + t.size(), v);
     if (r.ec != std::errc() || !std::isfinite(v)) return std::nullopt;
     return v;
+#endif
 }
 
 double magnitudeDb(const Biquad& q, double freq, double rate) {

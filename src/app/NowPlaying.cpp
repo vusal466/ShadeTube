@@ -323,6 +323,9 @@ NowPlayingView::NowPlayingView()
     mini_->onClick = [] {
         if (ctx().openMiniPlayer) ctx().openMiniPlayer();
     };
+#if defined(ST_IOS) && ST_IOS
+    mini_->setVisible(false);   // iPadOS: no mini player
+#endif
 
     video_ = add<VideoView>(VideoView::Style::Inline);   // laid over the cover (layout); paints after the track block
 
@@ -873,8 +876,10 @@ void NowPlayingView::layout() {
     {
         const float cy = utilRow.cy();
         float rx = utilRow.right();
-        mini_->setRect({rx - 32, cy - 16, 32, 32});
-        rx -= 32 + 8;
+        if (mini_->visible()) {
+            mini_->setRect({rx - 32, cy - 16, 32, 32});
+            rx -= 32 + 8;
+        }
         knob_->setRect({rx - 36, cy - 18, 36, 36});
         rx -= 36 + 6;
         cast_->setRect({rx - 32, cy - 16, 32, 32});

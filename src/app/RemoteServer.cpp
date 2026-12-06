@@ -14,7 +14,9 @@
 #include <fstream>
 #include <ifaddrs.h>
 #include <net/if.h>
+#if __has_include(<net/if_arp.h>)   // (iOS's SDK has none: compat/mac/MacCompat.h defines the ARPHRD_ values used)
 #include <net/if_arp.h>
+#endif
 #include <pthread.h>
 #endif
 

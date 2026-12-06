@@ -58,7 +58,9 @@ namespace metrics = gfx::metrics;
 // TitleBar
 
 TitleBar::TitleBar() {
-    isDragRegion = true;
+#if !(defined(ST_IOS) && ST_IOS)
+    isDragRegion = true;   // (iPadOS: nothing to move)
+#endif
     back_ = add<Button>(ButtonKind::Icon, L"", "chevron-left");
     forward_ = add<Button>(ButtonKind::Icon, L"", "chevron-right");
     back_->setIconSize(16);
@@ -99,6 +101,9 @@ void TitleBar::setNowPlayingMode(bool on) {
 }
 
 float TitleBar::captionWidth() const {
+#if defined(ST_IOS) && ST_IOS
+    return 8;   // iPadOS: no caption buttons
+#endif
     // Windows' own buttons when a theming mod keeps the DWM frame extended into the window (ui/Window, issue #6).
     const float system = ctx().window ? ctx().window->systemCaptionWidth() : 0.f;
     if (ctx().window && ctx().window->leadingCaptionWidth() > 0) return 8;   // macOS: the buttons are at the left
@@ -109,29 +114,41 @@ void TitleBar::layout() {
     const Rect r = rect();
     const float caption = captionWidth();
     const float lead = ctx().window ? ctx().window->leadingCaptionWidth() : 0.f;   // macOS: the traffic lights
+#if defined(ST_IOS) && ST_IOS
+    const bool own = false;           // iPadOS: no caption buttons
+    const float dy = topInset_;       // the row starts below the status bar
+#else
     const bool own = !(ctx().window && ctx().window->systemCaptionWidth() > 0) && lead == 0;
+    constexpr float dy = 0;
+#endif
     min_->setVisible(own);
     max_->setVisible(own);
     close_->setVisible(own);
-    close_->setRect({r.w - 8 - 40, 6, 40, 28});
-    max_->setRect({r.w - 8 - 80, 6, 40, 28});
-    min_->setRect({r.w - 8 - 120, 6, 40, 28});
-    friends_->setRect({r.w - caption - 12 - 28, 6, 28, 28});
-    back_->setRect({lead + 130, 8, 24, 24});
-    forward_->setRect({lead + 156, 8, 24, 24});
-    collapse_->setRect({lead + 8, 4, collapse_->naturalWidth(), 32});
+    close_->setRect({r.w - 8 - 40, dy + 6, 40, 28});
+    max_->setRect({r.w - 8 - 80, dy + 6, 40, 28});
+    min_->setRect({r.w - 8 - 120, dy + 6, 40, 28});
+    friends_->setRect({r.w - caption - 12 - 28, dy + 6, 28, 28});
+    back_->setRect({lead + 130, dy + 8, 24, 24});
+    forward_->setRect({lead + 156, dy + 8, 24, 24});
+    collapse_->setRect({lead + 8, dy + 4, collapse_->naturalWidth(), 32});
     // Where the source tag was painted (x 196), up to the friend activity button.
     auto* chip = static_cast<accounts::AccountChip*>(account_);
     const float maxW = std::max(0.f, r.w - caption - 12 - 28 - 16 - 188 - lead);
-    account_->setRect({lead + 188, 6, std::min(chip->naturalWidth(), maxW), 28});
+    account_->setRect({lead + 188, dy + 6, std::min(chip->naturalWidth(), maxW), 28});
     // Gizli oturum: right after the account chip while there is room for it.
     auto* priv = static_cast<PrivateSessionChip*>(private_);
     const float px = account_->rect().right() + 8, pw = priv->naturalWidth();
-    private_->setRect({px, 8, px + pw <= lead + 188 + maxW ? pw : 0.f, 24});
+    private_->setRect({px, dy + 8, px + pw <= lead + 188 + maxW ? pw : 0.f, 24});
 }
 
 void TitleBar::paint(Canvas& c) {
+#if defined(ST_IOS) && ST_IOS
+    Rect r = rect();   // the row below the status bar
+    r.y += topInset_;
+    r.h -= topInset_;
+#else
     const Rect r = rect();
+#endif
     const auto& col = colors();
     max_->setIcon(ctx().window && ctx().window->isMaximized() ? "restore" : "maximize");
     back_->setEnabled(ctx().router && ctx().router->canBack());
@@ -1159,6 +1176,9 @@ PlayerBar::PlayerBar()
     lyrics_->setTooltip(tr(L"Şarkı sözleri"));
     queue_->setTooltip(commands::keyTip(tr(L"Sıradaki"), "queue"));
     mini_->setTooltip(commands::keyTip(tr(L"Mini oynatıcı"), "mini-player"));
+#if defined(ST_IOS) && ST_IOS
+    mini_->setVisible(false);   // iPadOS: no mini player (layout() leaves its slot out)
+#endif
     expand_->setTooltip(commands::keyTip(tr(L"Tam ekran"), "now-playing"));
     heart_->setTooltip(commands::keyTip(tr(L"Beğen"), "like"));
     play_->setTooltip(commands::keyTip(tr(L"Oynat"), "play-pause"));
@@ -1373,7 +1393,7 @@ void PlayerBar::layout() {
         rx -= gapAfter;
     };
     place(expand_, 32, 6);
-    place(mini_, 32, 12);
+    if (mini_->visible()) place(mini_, 32, 12);
     place(knob_, 36, 12);
     place(cast_, 32, 6);
     place(queue_, 32, 6);
@@ -2484,7 +2504,14 @@ void Shell::paintSidePanel(Canvas& c, ui::Widget* panel, float t, bool leaving) 
 
 void Shell::layout() {
     const Rect r = rect();
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS: below the status bar, above the home indicator and the on-screen keyboard (Window::contentInsets, DIPs).
+    const ui::Window::Insets inset = ctx().window ? ctx().window->contentInsets() : ui::Window::Insets{};
+    const float top = metrics::titleBarH + inset.top, bottom = r.h - metrics::playerBarH - inset.bottom;
+    titleBar_->setTopInset(inset.top);
+#else
     const float top = metrics::titleBarH, bottom = r.h - metrics::playerBarH;
+#endif
     titleBar_->setRect({0, 0, r.w, top});
     if (connectMode_) {
         connect_->setRect({0, top, r.w, r.h - top});

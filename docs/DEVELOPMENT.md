@@ -6403,6 +6403,22 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   codes and hosts the `UITextInput` view; `Platform_uikit.mm`, `Clipboard_uikit.mm`, `FileDialog_uikit.mm` are the services.
   `tests/ios/ui_gallery --script <dir>` drives all of it with injected input and writes `step-N-*.png`. An app that ends itself
   under `simctl launch --console` must wait ~1.5 s after its last print or the console relay drops the tail.
+- **The app on iOS** (P6; `app/main_ios.mm`, `AppLifecycle_ios.{h,mm}`): `UIApplicationMain` with the classic application
+  delegate (the Info.plist has no scene manifest). `didFinishLaunching` does what `main_linux.cpp` does before its window
+  (settings, language, log, thread pool, `Dispatcher::init`, `glibrunloop::install()`, device, fonts, theme), makes the `UIWindow`
+  with `STRootViewController` (its view becomes the host view), then creates `App` and calls `App::run()`, which on iOS arms one
+  250 ms `Dispatcher` timer (`App::iosTick`: housekeeping every 2 s, the media-controls timeline, SponsorBlock, the dev switches)
+  and returns. Flags come from `NSProcessInfo.arguments`: `--screenshot <ms> [file]` (default `tmp/electra-screenshot.png`) ends
+  the process after the capture (prints `electra: screenshot saved <path>`, waits 1.5 s, `_exit`), `--sandbox [dir]` sets
+  `SHADETUBE_DATA_DIR` to a folder in tmp; the other dev flags are the Linux ones. `openURL:` -> `instance::deliverOpenLink`.
+  There is no quit (`AppContext::quitApp` stays unset, so no "Çıkış" entries), no caption buttons and no drag region in the
+  title bar; `Shell::layout` puts the title row below `Window::contentInsets().top` and the player bar above `.bottom`
+  (`Window::onInsetsChanged` -> relayout). Lifecycle: `applicationDidEnterBackground` runs `App::enteredBackground` inside a
+  background task: housekeeping, the queue (`Player::saveSession`), library, downloads, the song cache index, `maxtracks`, then
+  `AppContext::backgroundHooks` (the host's listen-together room); not `persistHooks`, which also leave rooms, stop the phone
+  remote and cancel work (they are for the exit). `applicationWillEnterForeground`: network reset, Spotify token refresh, theme.
+  Memory warning: in the background the release hooks of a hidden window run at once (image cache, icons, `Device::release`),
+  on screen only what is not painted.
 
 ## 4. Coding conventions
 

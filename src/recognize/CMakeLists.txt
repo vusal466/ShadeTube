@@ -10,6 +10,13 @@ add_library(st_recognize STATIC
 if(WIN32)
     target_sources(st_recognize PRIVATE Capture_win.cpp)   # WASAPI process / endpoint loopback, microphone
     target_link_libraries(st_recognize PUBLIC st_core PRIVATE st_audio ole32 avrt mmdevapi)
+elseif(ST_IOS)
+    # iPadOS (docs/ipad/PLAN.md P6): the microphone through miniaudio's Core Audio backend, AVFoundation (AVAudioApplication)
+    # for its permission; no system sound on iOS. Before the generic branch: libpulse doesn't exist here.
+    target_sources(st_recognize PRIVATE Capture_ios.mm)
+    set_source_files_properties(Capture_ios.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(st_recognize PUBLIC st_core PRIVATE st_audio miniaudio "-framework Foundation" "-framework AVFoundation"
+                          "-framework AudioToolbox" "-framework CoreAudio")
 elseif(ST_MAC)
     # The microphone through miniaudio's Core Audio backend, AVFoundation for its permission; the system sound through a
     # Core Audio process tap.

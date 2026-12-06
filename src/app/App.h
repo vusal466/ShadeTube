@@ -14,6 +14,7 @@
 #include "youtube/JsEngine.h"
 #include "youtube/PremiumSession.h"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -82,6 +83,16 @@ public:
     ~App();
     int run();
     static bool servicesKept();
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS (docs/ipad/PLAN.md P6): UIKit owns the run loop, so run() does not loop: it arms the periodic work (the loop's
+    // housekeeping, media-controls timeline, SponsorBlock and dev switches) as Dispatcher timers and returns at once.
+    // `onFinished` runs once on the UI thread (outside a timer) when the app wants to end: a --screenshot capture, quit().
+    std::function<void()> onFinished;
+    // The lifecycle (main_ios.mm). enteredBackground() saves what quit() saves, without quitting or stopping anything.
+    void enteredBackground();
+    void willEnterForeground();   // refresh: the network and Spotify's token, the system theme
+    void memoryWarning(bool inBackground);   // the release hooks of a hidden window; on screen only what is not painted
+#endif
 
 private:
     void showShell();
@@ -124,6 +135,13 @@ private:
     void postCommand(winshell::Command c);  // runCommand() outside the current window message
     void applyTheme();           // live theme switch: palette, accent, every window, tray menus
     void persist();              // flush everything to disk (exit / Windows session end)
+#if defined(ST_IOS) && ST_IOS
+    struct IosClock;             // run()'s state on iOS: when each periodic job last ran
+    void startIosClock();
+    void scheduleIosTick();
+    void iosTick();
+    std::shared_ptr<IosClock> iosClock_;
+#endif
     void reportDamagedFiles();   // core/SafeFile found a damaged user file: one toast (housekeeping)
 
     LaunchOptions options_;

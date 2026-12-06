@@ -521,7 +521,9 @@ void initUpdater() {
     ctx().persistHooks.push_back([] {
         if (const auto& cancel = state().cancel) cancel->cancel();
     });
-    // Automatic check: once, ~20 s after startup (off the startup path), at most once a day.
+    // Automatic check: once, ~20 s after startup (off the startup path), at most once a day. (iPadOS: none; the app is
+    // updated by installing a new .ipa, and ShadeTube's own release feed says nothing about it.)
+#if !(defined(ST_IOS) && ST_IOS)
     ctx().housekeepingHooks.push_back([] {
         auto& s = state();
         if (s.autoCheckDone || steadyMs() - s.startedAt < 20000) return;
@@ -531,6 +533,7 @@ void initUpdater() {
         if (!st.updateCheck || (st.lastUpdateCheck > 0 && now >= st.lastUpdateCheck && now - st.lastUpdateCheck < 86400)) return;
         startCheck(false);
     });
+#endif
 }
 
 void buildAboutSection(ui::Column* c, const std::function<void()>& rebuild) {
@@ -540,6 +543,10 @@ void buildAboutSection(ui::Column* c, const std::function<void()>& rebuild) {
     c->add<SettingRow>(L"ShadeTube " + toWide(version),
                        tr(L"Direct2D + DirectWrite ile yazılmış yerel Windows uygulaması. Katalog: MusicBrainz, Cover Art Archive, "
                           L"ListenBrainz ve Wikimedia Commons (açık veri). Ses: YouTube (YoutubeExplode C++). Sözler: LRCLIB."));
+#elif defined(ST_IOS) && ST_IOS
+    c->add<SettingRow>(L"ShadeTube " + toWide(version),
+                       tr(L"C++ ile yazılmış yerel iPadOS uygulaması. Katalog: MusicBrainz, Cover Art Archive, ListenBrainz ve "
+                          L"Wikimedia Commons (açık veri). Ses: YouTube (YoutubeExplode C++). Sözler: LRCLIB."));
 #else
     c->add<SettingRow>(L"ShadeTube " + toWide(version),
                        tr(L"C++ ile yazılmış yerel Linux uygulaması. Katalog: MusicBrainz, Cover Art Archive, ListenBrainz ve "
@@ -550,11 +557,13 @@ void buildAboutSection(ui::Column* c, const std::function<void()>& rebuild) {
                      tr(L"ShadeTube reklamsız, ücretsiz ve tek bir geliştiricinin emeği. Gelişmeye devam etmesi için bir kahve "
                         L"ısmarlayabilirsin."))
         ->button(ButtonKind::Secondary, tr(L"Destek ol"), "coffee", [] { home::openSupportPage(); });
+#if !(defined(ST_IOS) && ST_IOS)   // iPadOS: no update check, no installer (see initUpdater)
     settingsToggle(c, tr(L"Güncellemeleri otomatik denetle"),
                    tr(L"Açılışta, günde en fazla bir kez GitHub'daki yeni sürümlere bakılır. Yalnızca sürüm bilgisi istenir."),
                    Settings::get().updateCheck, [](bool v) { Settings::get().updateCheck = v; });
     buildUpdateRow(c->add<UpdateSlot>());   // refreshed in place by refreshUpdateRow()
     buildInstallRow(c);
+#endif
 }
 
 } // namespace st::app

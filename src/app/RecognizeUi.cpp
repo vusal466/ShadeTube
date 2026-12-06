@@ -228,6 +228,11 @@ public:
         gfx::TextOptions centered;
         centered.align = gfx::TextAlign::Center;
         histEmpty_ = gfx::Text(tr(L"Tanıdığın şarkılar burada listelenir."), type::secondary, centered);
+#if defined(ST_IOS) && ST_IOS
+        // iPadOS: the microphone only (the system's sound cannot be captured); the switch shows no "Bilgisayarın sesi".
+        sys_->setVisible(false);
+        if (history().source() != Source::Microphone) history().setSource(Source::Microphone);
+#endif
         source_ = history().source();
         rebuildHistory();
         showResultButtons(false);
@@ -337,6 +342,7 @@ public:
         const Rect r = rect();
         float x = 0;
         for (auto* b : {sys_, mic_}) {
+            if (!b->visible()) continue;
             const float w = std::ceil(b->naturalWidth());
             b->setRect({x, 0, w, 36});
             x += w + 8;
@@ -614,6 +620,8 @@ private:
                 title = tr(L"Mikrofon izni kapalı");
 #ifdef _WIN32
                 line = tr(L"Windows Ayarları › Gizlilik ve güvenlik › Mikrofon'da masaüstü uygulamalarının mikrofona erişimini aç.");
+#elif defined(ST_IOS) && ST_IOS   // recognize/Capture_ios: the microphone permission was denied
+                line = tr(L"Ayarlar › Gizlilik ve Güvenlik › Mikrofon'da bu uygulamaya izin ver.");
 #elif defined(__APPLE__)   // recognize/Capture_mac: the microphone permission was denied
                 line = tr(L"Sistem Ayarları › Gizlilik ve Güvenlik › Mikrofon'da ShadeTube'a izin ver.");
 #else   // recognize/Capture_linux: PulseAudio's PA_ERR_ACCESS
@@ -623,6 +631,10 @@ private:
                 action = tr(L"Ayarları aç");
                 actionIcon = "external-link";
                 act = [] { sysopen::url(std::wstring_view(L"ms-settings:privacy-microphone")); };
+#elif defined(ST_IOS) && ST_IOS
+                action = tr(L"Ayarları aç");
+                actionIcon = "external-link";
+                act = [] { sysopen::url(std::wstring_view(L"app-settings:")); };   // UIApplicationOpenSettingsURLString
 #elif defined(__APPLE__)
                 action = tr(L"Ayarları aç");
                 actionIcon = "external-link";
