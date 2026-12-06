@@ -53,6 +53,7 @@ for t in $TESTS; do
         echo "::group::$t/$name $args"
         # shellcheck disable=SC2086  # $args is empty or one word
         SIMCTL_CHILD_SHADETUBE_DATA_DIR="$dir/p" SIMCTL_CHILD_TMPDIR="$dir/t" SIMCTL_CHILD_SHADETUBE_AUDIO_BACKEND=null \
+            SIMCTL_CHILD_SHADETUBE_CA_BUNDLE="$ROOT/assets/ios/cacert.pem" \
             "$ROOT/tools/ios/sim.sh" spawn "$exe" $args >"$log" 2>&1 &
         pid=$!
         waited=0

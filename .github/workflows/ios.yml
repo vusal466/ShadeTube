@@ -112,7 +112,7 @@ jobs:
         if: always()
         run: |
           set -o pipefail
-          tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/runloop_app/runloop_app 2>&1 | tee out/logs/runloop.txt
+          tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/runloop_app 2>&1 | tee out/logs/runloop.txt
           grep -q '^runloop: ok' out/logs/runloop.txt
       - name: Dependencies (device)
         env:
