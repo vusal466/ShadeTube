@@ -161,6 +161,7 @@ set(ST_IOS_spotify ON)
 set(ST_IOS_youtube ON)
 set(ST_IOS_ytmusic ON)
 set(ST_IOS_lyrics ON)
+set(ST_IOS_gfx ON)
 
 function(st_add_module name)
     if(ST_IOS)

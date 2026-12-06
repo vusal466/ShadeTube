@@ -29,6 +29,10 @@
 #include <limits>
 #include <unistd.h>
 
+#if defined(ST_IOS) && ST_IOS
+#include "gfx/FontConfig_ios.h"
+#endif
+
 namespace st::gfx {
 
 namespace fs = std::filesystem;
@@ -646,6 +650,9 @@ void emphasizeRange(TextLayout* layout, uint32_t pos, uint32_t len, float weight
 // ---- fonts --------------------------------------------------------------------------------------------------------
 
 void Fonts::init() {
+#if defined(ST_IOS) && ST_IOS
+    prepareFontconfigIos();   // before the first fontconfig call
+#endif
     FcInit();
     for (const auto& [res, file] : {std::pair{L"fonts/BricolageGrotesque.ttf", "BricolageGrotesque.ttf"},
                                     std::pair{L"fonts/JetBrainsMono.ttf", "JetBrainsMono.ttf"}}) {

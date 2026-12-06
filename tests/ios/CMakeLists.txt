@@ -2,3 +2,4 @@
 # (packaging/ios/make-ipa.sh) and runs in the simulator. Added by tests/CMakeLists.txt when ST_IOS.
 add_executable(runloop_app runloop_app/main.mm)
 target_link_libraries(runloop_app PRIVATE st_core "-framework UIKit" "-framework Foundation")
+add_subdirectory(gfx)

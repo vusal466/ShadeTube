@@ -114,6 +114,14 @@ jobs:
           set -o pipefail
           tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/runloop_app 2>&1 | tee out/logs/runloop.txt
           grep -q '^runloop: ok' out/logs/runloop.txt
+      - name: Drawing test (text, canvas, icons; run inside the simulator)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens
+          SIMCTL_CHILD_FONTCONFIG_FILE="$PWD/assets/ios/fonts.conf" tools/ios/sim.sh spawn             "$PWD/build/ios-iphonesimulator-debug/tests/ios/gfx/gfx_test" "$PWD/assets" "$PWD/out/screens" |
+            tee out/logs/gfx_test.txt
+          grep -q '^gfx: all passed' out/logs/gfx_test.txt
       - name: Dependencies (device)
         env:
           ST_IOS_LOGS: ${{ github.workspace }}/out/logs
