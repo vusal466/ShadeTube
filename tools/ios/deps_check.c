@@ -1,7 +1,7 @@
 // Links the libraries build-deps.sh built and uses each a little, inside the simulator (docs/ipad/PLAN.md P1.1).
 // Grows with deps.lock.
 //
-//   deps_check <folder with the app's fonts> <out.png>
+//   deps_check <folder with the app's fonts> <out.png> <cacert.pem> <fonts.conf of the app>
 #include <cairo.h>
 #include <curl/curl.h>
 #include <ffi.h>
@@ -19,6 +19,7 @@
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unicode/ucol.h>
 #include <unicode/uversion.h>
 #include <unistd.h>
@@ -49,8 +50,13 @@ static int checkGlib(void) {
     return (int)result == 42 ? 0 : 4;
 }
 
-// libcurl must have HTTPS through OpenSSL and HTTP/2. A transfer waits for the CA bundle (P1.2).
-static int checkNetwork(void) {
+static size_t discard(char* data, size_t size, size_t n, void* user) {
+    (void)data; (void)user;
+    return size * n;
+}
+
+// libcurl must have HTTPS through OpenSSL and HTTP/2, and verify a real server with the app's CA bundle (P1.2).
+static int checkNetwork(const char* cacert) {
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) return 10;
     const curl_version_info_data* v = curl_version_info(CURLVERSION_NOW);
     printf("curl %s, %s, nghttp2 %s\n", v->version, v->ssl_version, v->nghttp2_version ? v->nghttp2_version : "-");
@@ -58,6 +64,20 @@ static int checkNetwork(void) {
     unsigned char digest[SHA256_DIGEST_LENGTH];
     SHA256((const unsigned char*)"abc", 3, digest);
     if (digest[0] != 0xba || digest[1] != 0x78) return 12;
+    CURL* easy = curl_easy_init();
+    if (!easy) return 13;
+    curl_easy_setopt(easy, CURLOPT_URL, "https://music.youtube.com/");
+    curl_easy_setopt(easy, CURLOPT_CAINFO, cacert);
+    curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, discard);
+    curl_easy_setopt(easy, CURLOPT_TIMEOUT, 30L);
+    curl_easy_setopt(easy, CURLOPT_USERAGENT, "Mozilla/5.0");
+    const CURLcode rc = curl_easy_perform(easy);
+    long status = 0;
+    curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &status);
+    printf("GET https://music.youtube.com/ with the bundled CAs: %s, HTTP %ld
+", curl_easy_strerror(rc), status);
+    curl_easy_cleanup(easy);
+    if (rc != CURLE_OK || status < 200 || status >= 400) return 14;
     curl_global_cleanup();
     return 0;
 }
@@ -72,12 +92,13 @@ static int checkImages(void) {
 }
 
 // Shapes and draws a line with one of the app's bundled fonts, as gfx/Text_pango.cpp will.
-static int checkText(const char* fontDir, const char* out) {
+static int checkText(const char* fontDir, const char* out, const char* appConf) {
     char conf[1024];
     snprintf(conf, sizeof conf, "%s/st-deps-fonts.conf", g_get_tmp_dir());
-    gchar* xml = g_markup_printf_escaped("<?xml version=\"1.0\"?><fontconfig><dir>%s</dir><cachedir>%s/fc</cachedir>"
-                                         "</fontconfig>",
-                                         fontDir, g_get_tmp_dir());
+    // The app's configuration, plus the folder its fonts are in (the app adds them one by one instead).
+    gchar* xml = g_markup_printf_escaped("<?xml version=\"1.0\"?><fontconfig><include>%s</include><dir>%s</dir>"
+                                         "<cachedir>%s/fc</cachedir></fontconfig>",
+                                         appConf, fontDir, g_get_tmp_dir());
     if (!g_file_set_contents(conf, xml, -1, NULL)) return 30;
     g_free(xml);
     setenv("FONTCONFIG_FILE", conf, 1);
@@ -160,13 +181,48 @@ static int checkCollation(void) {
     return 0;
 }
 
+// "Sans" and a Japanese sample find a font, the second one from the system's (the app's fonts have no CJK).
+static int checkFontMatches(const char* fontDir) {
+    FcConfig* config = FcConfigGetCurrent();
+    FcPattern* sans = FcNameParse((const FcChar8*)"sans");
+    FcConfigSubstitute(config, sans, FcMatchPattern);
+    FcDefaultSubstitute(sans);
+    FcResult result;
+    FcPattern* matched = FcFontMatch(config, sans, &result);
+    FcChar8 *family = NULL, *file = NULL;
+    if (!matched || FcPatternGetString(matched, FC_FAMILY, 0, &family) != FcResultMatch) return 70;
+    printf("fontconfig: sans -> %s
+", family);
+    FcPatternDestroy(matched);
+    FcPatternDestroy(sans);
+
+    FcPattern* cjk = FcPatternCreate();
+    FcCharSet* chars = FcCharSetCreate();
+    FcCharSetAddChar(chars, 0x65E5);   // the sun, as in 日本
+    FcPatternAddCharSet(cjk, FC_CHARSET, chars);
+    FcConfigSubstitute(config, cjk, FcMatchPattern);
+    FcDefaultSubstitute(cjk);
+    matched = FcFontMatch(config, cjk, &result);
+    FcCharSetDestroy(chars);
+    if (!matched || FcPatternGetString(matched, FC_FAMILY, 0, &family) != FcResultMatch ||
+        FcPatternGetString(matched, FC_FILE, 0, &file) != FcResultMatch)
+        return 71;
+    printf("fontconfig: U+65E5 -> %s (%s)
+", family, file);
+    const int own = strncmp((const char*)file, fontDir, strlen(fontDir)) == 0;
+    FcPatternDestroy(matched);
+    FcPatternDestroy(cjk);
+    return own ? 72 : 0;
+}
+
 int main(int argc, char** argv) {
-    if (argc != 3) return 1;
+    if (argc != 5) return 1;
     setvbuf(stdout, NULL, _IONBF, 0);
     int r = checkGlib();
-    if (!r) r = checkNetwork();
+    if (!r) r = checkNetwork(argv[3]);
     if (!r) r = checkImages();
-    if (!r) r = checkText(argv[1], argv[2]);
+    if (!r) r = checkText(argv[1], argv[2], argv[4]);
+    if (!r) r = checkFontMatches(argv[1]);
     if (!r) r = checkMedia();
     if (!r) r = checkCollation();
     if (r) {
