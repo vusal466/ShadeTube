@@ -7,8 +7,8 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 |---|---|---|---|---|
 | P0.1 Fork and branch | done | 2026-12-05 | vusal466/ShadeTube, branch `ipad-port`; remote `upstream` = shadesofdeath | |
 | P0.2 iOS workflow skeleton | done | 2026-12-05 | https://github.com/vusal466/ShadeTube/actions/runs/47561517782: Xcode 26.6, iOS 26.5 iPad booted, `smoke: ok`, `home.png` | push-triggered; `workflow_dispatch` needs the file on `main` |
-| P1.1 Dependencies build script | doing | 2026-12-06 | batch 1 (libffi, pcre2, proxy-libintl, GLib), both SDKs: https://github.com/vusal466/ShadeTube/actions/runs/47562907678, `deps: ok (glib 2.90.2, pcre2 through GRegex, libffi call)` | rest of the table in progress |
-| P1.2 Fonts and CA certificates | todo | | | |
+| P1.1 Dependencies build script | done | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47606376095: all 23 libraries for `iphonesimulator` and `iphoneos` (cache restored, stamps per recipe). In the iPad simulator: `deps: ok (glib 2.90.2, OpenSSL 3.5.10)`, curl 8.23.0 with nghttp2, libpng 1.6.59 / libjpeg-turbo / libwebp 1.6.0 / gdk-pixbuf 2.44.8, Pango 1.58.3 + cairo 1.18.6 draw "Electra əğış" with Bricolage Grotesque, 0 unknown glyphs (`screens/text.png`), ffmpeg 8.1.4 with libmp3lame encoder, ICU 78.3 (`az`: e < ə < f, `Mix 2` < `Mix 10`), `svg: ok (lunasvg 3.5.0)` (`screens/icon.png`) | not run on a device; the two SDKs' libraries are not wrapped into XCFrameworks (CMake picks the tree by SDK, P2.1); AV1 has no software decoder (no dav1d yet); ICU data is the full set (about 30 MB) |
+| P1.2 Fonts and CA certificates | done | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47606376095: `GET https://music.youtube.com/ with the bundled CAs: No error, HTTP 200`; fontconfig matches `sans` and U+65E5 to system fonts (`/System/Library/Fonts/…`) with `assets/ios/fonts.conf` | simulator uses the Mac's system fonts; the iPad's `/System/Library/Fonts` is checked in P12.2 |
 | P2.1 CMake toolchain and switches | todo | | | |
 | P2.2 Module lists | todo | | | |
 | P2.3 App bundle, Info.plist, make-ipa | todo | | | |
