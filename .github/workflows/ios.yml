@@ -112,6 +112,23 @@ jobs:
         run: |
           set -o pipefail
           ./build-ios.sh Release iphoneos 2>&1 | tee out/logs/build-device.txt
+      # A stand-in executable: the real app comes with P6. Checks the bundle, the icon and the zip.
+      - name: Packaging check (.ipa)
+        run: |
+          set -o pipefail
+          mkdir -p build/ipa-check out/ipa
+          echo 'int main(void) { return 0; }' >build/ipa-check/main.c
+          xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=17.0 build/ipa-check/main.c -o build/ipa-check/Electra
+          packaging/ios/make-ipa.sh build/ipa-check/Electra out/ipa/Electra-check.ipa 0.0.0 1
+          unzip -l out/ipa/Electra-check.ipa | tee out/logs/ipa-contents.txt
+          grep -q 'Payload/Electra.app/Info.plist' out/logs/ipa-contents.txt
+          grep -q 'Payload/Electra.app/Assets.car' out/logs/ipa-contents.txt
+          grep -q 'Payload/Electra.app/cacert.pem' out/logs/ipa-contents.txt
+          unzip -q out/ipa/Electra-check.ipa -d build/ipa-check/x
+          plutil -p build/ipa-check/x/Payload/Electra.app/Info.plist | tee out/logs/ipa-info-plist.txt
+          xcrun assetutil --info build/ipa-check/x/Payload/Electra.app/Assets.car | grep -E '"Name" : "AppIcon"|"Name" : "LaunchBackground"' |
+            tee out/logs/ipa-assets.txt
+          grep -q AppIcon out/logs/ipa-assets.txt
       - name: Dependencies cache (save)
         if: always()
         uses: actions/cache/save@v4

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Electra's Info.plist (docs/ipad/PLAN.md P2.3). @NAME@ placeholders are filled in by make-ipa.sh. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleExecutable</key><string>@EXECUTABLE@</string>
+    <key>CFBundleIdentifier</key><string>@BUNDLE_ID@</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>Electra</string>
+    <key>CFBundleDisplayName</key><string>Electra</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+    <key>CFBundleVersion</key><string>@BUILD@</string>
+    <key>MinimumOSVersion</key><string>17.0</string>
+    <key>LSRequiresIPhoneOS</key><true/>
+    <key>UIDeviceFamily</key><array><integer>2</integer></array>
+    <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+
+    <!-- Full screen only: the window is the whole display (no Split View / Slide Over). -->
+    <key>UIRequiresFullScreen</key><true/>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
+    <key>UIStatusBarHidden</key><false/>
+    <key>UIViewControllerBasedStatusBarAppearance</key><true/>
+    <key>UILaunchScreen</key>
+    <dict>
+        <key>UIColorName</key><string>LaunchBackground</string>
+    </dict>
+    <key>CFBundleIcons~ipad</key>
+    <dict>
+        <key>CFBundlePrimaryIcon</key>
+        <dict><key>CFBundleIconName</key><string>AppIcon</string></dict>
+    </dict>
+
+    <!-- Music keeps playing with the screen locked. -->
+    <key>UIBackgroundModes</key><array><string>audio</string></array>
+
+    <!-- The Files app shows Documents/ (downloads); documents open where they are. -->
+    <key>UIFileSharingEnabled</key><true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Çalan şarkıyı tanımak için mikrofon kullanılır.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Telefonla uzaktan kumanda ve yerel ağdaki cihazlara yayın için yerel ağ kullanılır.</string>
+
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>@BUNDLE_ID@.electra</string>
+            <key>CFBundleURLSchemes</key><array><string>electra</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleURLName</key><string>@BUNDLE_ID@.shadetube</string>
+            <key>CFBundleURLSchemes</key><array><string>shadetube</string></array>
+        </dict>
+    </array>
+
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+</dict>
+</plist>
