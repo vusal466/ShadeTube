@@ -38,6 +38,9 @@
 #include "app/Shell.h"
 #include "app/SmartShuffle.h"
 #include "app/Smtc.h"
+#if defined(ST_IOS) && ST_IOS
+#include "audio/AudioSession_ios.h"
+#endif
 #if defined(__APPLE__) && !(defined(ST_IOS) && ST_IOS)
 #include "app/MacMenu.h"
 #endif
@@ -1948,6 +1951,22 @@ void App::iosTick() {
     }
     if (now >= k.nextSmtc) {
         if (player_ && player_->isPlaying()) syncSmtc();   // the Now Playing timeline (Smtc_ios)
+        if (player_ && !options_.previewPlay.empty()) {   // dev (--play): what CI reads, the simulator has no ears
+            static bool formatSaid = false;
+            const auto st = player_->status();
+            if (st == player::Status::Playing && !formatSaid) {
+                formatSaid = true;
+                const auto f = audio::session::format();
+                fprintf(stderr, "electra: output %.0f Hz, %d ch, buffer %.1f ms, route %s
+", f.sampleRate, f.channels, f.bufferMs,
+                        audio::session::describeRoute().c_str());
+            }
+            static const char* const names[] = {"idle", "resolving", "buffering", "playing", "paused", "error"};
+            fprintf(stderr, "electra: playback %s %lld/%lld ms
+", names[static_cast<int>(st)],
+                    static_cast<long long>(player_->positionMs()), static_cast<long long>(player_->durationMs()));
+            fflush(stderr);
+        }
         syncThumbBar();
         k.nextSmtc = now + 1000;
     }

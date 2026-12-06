@@ -28,20 +28,29 @@ endif()
 set(_ios_tests
     accounts
     altsource
+    audio
     audiobooks
+    audiocache
+    audiodsp
+    codecs
     contentfilter
     credits
+    crossfeed
     history
     homecontrols
     jam
     jsengine
+    key
     links
+    liveaudio
     matching
     musicbrainz
     network
     newreleases
+    playback
     podcasts
     proxy
+    queues
     radio
     review
     rules
@@ -50,6 +59,7 @@ set(_ios_tests
     smartlists
     sponsorblock
     stats
+    tempo
     userdata
     ytmhistory
     ytmsync

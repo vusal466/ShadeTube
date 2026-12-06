@@ -63,6 +63,11 @@ void applyOptions() {
     o.pauseOnLoss = s.pauseOnDeviceLoss;
     o.resumeOnReturn = s.resumeOnDeviceReturn;
     o.calls = callModeFromSetting(s.callAction);
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS: an interruption (call, Siri, another app) silences the stream anyway; the app pauses with it and goes on
+    // when the system says it may (AudioFocus_ios). Ducking is not offered, so the setting does not apply.
+    o.calls = CallMode::Pause;
+#endif
     if (fs().watcher) fs().watcher->setOptOut(o.calls != CallMode::Nothing);
 }
 

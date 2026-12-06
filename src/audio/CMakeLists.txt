@@ -71,4 +71,9 @@ else()
         PUBLIC st_core
         PRIVATE miniaudio PkgConfig::ST_FFMPEG CURL::libcurl OpenSSL::Crypto Threads::Threads
                 xiph_opusfile xiph_vorbis xiph_opus xiph_ogg)
+    if(ST_IOS)
+        # AVAudioSession: category, interruptions, route changes (docs/ipad/PLAN.md P7.1)
+        target_sources(st_audio PRIVATE AudioSession_ios.mm AudioSession_ios.h)
+        target_link_libraries(st_audio PRIVATE "-framework AVFoundation" "-framework Foundation")
+    endif()
 endif()

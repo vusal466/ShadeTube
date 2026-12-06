@@ -116,7 +116,7 @@ add_executable(ShadeTube WIN32
     HomeLayout.cpp HomeLayout.h     # Ana sayfayı düzenle: shelf order / hidden / pins (standalone)
     HomeCustomize.cpp HomeCustomize.h
     AudioFocus.cpp AudioFocus.h     # headphones / Bluetooth lost, calls (standalone)
-    $<IF:$<BOOL:${WIN32}>,AudioFocus_win.cpp,$<IF:$<BOOL:${ST_MAC}>,AudioFocus_mac.cpp,$<IF:$<BOOL:${ST_IOS}>,AudioFocus_ios.cpp,AudioFocus_linux.cpp>>>   # the watcher (COM / PulseAudio / Core Audio / none on iOS)
+    $<IF:$<BOOL:${WIN32}>,AudioFocus_win.cpp,$<IF:$<BOOL:${ST_MAC}>,AudioFocus_mac.cpp,$<IF:$<BOOL:${ST_IOS}>,AudioFocus_ios.mm,AudioFocus_linux.cpp>>>   # the watcher (COM / PulseAudio / Core Audio / none on iOS)
     AudioFocusUi.cpp
     Snooze.cpp Snooze.h             # 30 gün ertele (standalone)
     StreamQuality.cpp StreamQuality.h   # the player bar's quality badge (standalone)
@@ -277,7 +277,7 @@ elseif(ST_IOS)
         message(FATAL_ERROR "The iOS app needs st_video (ST_IOS_video ON): video mode is part of it")
     endif()
     set_target_properties(ShadeTube PROPERTIES SOURCES "${_st_app_sources}")
-    set(_st_ios_objcxx main_ios.mm AppLifecycle_ios.mm LoginWindow_ios.mm NetworkWatch_ios.mm Smtc_ios.mm SystemOpen_ios.mm)
+    set(_st_ios_objcxx main_ios.mm AppLifecycle_ios.mm LoginWindow_ios.mm NetworkWatch_ios.mm Smtc_ios.mm SystemOpen_ios.mm AudioFocus_ios.mm)
     target_sources(ShadeTube PRIVATE
         ${_st_ios_objcxx}
         Instance.h Instance_ios.cpp             # always the only instance; the scene delegate forwards links / commands
