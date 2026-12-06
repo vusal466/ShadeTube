@@ -141,6 +141,16 @@ jobs:
           set -o pipefail
           tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --sandbox --screenshot 8000             "$PWD/out/screens/app-connect.png" 2>&1 | tee out/logs/app-connect.txt
           grep -q '^electra: screenshot saved' out/logs/app-connect.txt
+      - name: App (Explore with YouTube Music, Home shelves, screenshot after 15 s)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens out/logs
+          SEED="$RUNNER_TEMP/electra-ytm"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra             --preview --route home --screenshot 15000 "$PWD/out/screens/app-home-ytm.png" 2>&1 | tee out/logs/app-home-ytm.txt
+          grep -q '^electra: screenshot saved' out/logs/app-home-ytm.txt
       - name: Drawing test (text, canvas, icons; run inside the simulator)
         if: always()
         run: |
