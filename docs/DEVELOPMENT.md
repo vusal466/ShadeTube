@@ -6367,6 +6367,14 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   `-Werror=unguarded-availability-new`; ICU first builds its data tools for the Mac (`build/ios-deps/work/icu-host`).
 - **`tools/ios/deps_check.c`, `svg_check.cpp`**: link the built libraries and use each one inside the simulator
   (main loop, text with the bundled fonts, codecs, collation, SVG).
+- **CMake on iOS**: `CMAKE_SYSTEM_NAME=iOS` sets `ST_LINUX` + `ST_IOS` (not `ST_MAC`); `ST_IOS=0/1` is a compile
+  definition of our targets, `MacCompat.h` is force-included as on macOS, and `.mm` files of ours build with ARC.
+  `ST_IOS_<module>` switches (top-level `CMakeLists.txt`) list the modules ported so far. `build-ios.sh [Debug|Release]
+  [iphonesimulator|iphoneos] [target]` configures with `PKG_CONFIG_LIBDIR` = the built libraries only (static, so
+  `PKG_CONFIG_ARGN=--static`). `core/Paths_ios.mm` (app container) and `core/Secret_ios.mm` (Keychain key) replace
+  the XDG and libsecret files.
+- **`packaging/ios/`**: `Info.plist.in`, `Assets.xcassets` (icon, launch colour) and `make-ipa.sh <executable> <out.ipa>`,
+  which builds an unsigned `Payload/Electra.app` zip (`ST_ADHOC=1` signs ad hoc for the simulator).
 
 ## 4. Coding conventions
 

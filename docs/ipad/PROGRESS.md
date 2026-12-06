@@ -9,11 +9,11 @@ Evidence = CI run URL, test output line, or screenshot artifact name.
 | P0.2 iOS workflow skeleton | done | 2026-12-05 | https://github.com/vusal466/ShadeTube/actions/runs/47561517782: Xcode 26.6, iOS 26.5 iPad booted, `smoke: ok`, `home.png` | push-triggered; `workflow_dispatch` needs the file on `main` |
 | P1.1 Dependencies build script | done | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47606376095: all 23 libraries for `iphonesimulator` and `iphoneos` (cache restored, stamps per recipe). In the iPad simulator: `deps: ok (glib 2.90.2, OpenSSL 3.5.10)`, curl 8.23.0 with nghttp2, libpng 1.6.59 / libjpeg-turbo / libwebp 1.6.0 / gdk-pixbuf 2.44.8, Pango 1.58.3 + cairo 1.18.6 draw "Electra əğış" with Bricolage Grotesque, 0 unknown glyphs (`screens/text.png`), ffmpeg 8.1.4 with libmp3lame encoder, ICU 78.3 (`az`: e < ə < f, `Mix 2` < `Mix 10`), `svg: ok (lunasvg 3.5.0)` (`screens/icon.png`) | not run on a device; the two SDKs' libraries are not wrapped into XCFrameworks (CMake picks the tree by SDK, P2.1); AV1 has no software decoder (no dav1d yet); ICU data is the full set (about 30 MB) |
 | P1.2 Fonts and CA certificates | done | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47606376095: `GET https://music.youtube.com/ with the bundled CAs: No error, HTTP 200`; fontconfig matches `sans` and U+65E5 to system fonts (`/System/Library/Fonts/…`) with `assets/ios/fonts.conf` | simulator uses the Mac's system fonts; the iPad's `/System/Library/Fonts` is checked in P12.2 |
-| P2.1 CMake toolchain and switches | todo | | | |
-| P2.2 Module lists | todo | | | |
-| P2.3 App bundle, Info.plist, make-ipa | todo | | | |
-| P3.1 Paths_ios | todo | | | |
-| P3.2 Secret_ios | todo | | | |
+| P2.1 CMake toolchain and switches | done | 2026-12-06 | https://github.com/vusal466/ShadeTube/actions/runs/47611626656: `build-ios.sh Debug iphonesimulator` and `Release iphoneos` configure and build, 0 warnings | `ST_IOS` is defined as 0/1 for our targets; Windows / Linux / macOS CMake paths unchanged but not re-run by me (their workflows run on push to those branches only) |
+| P2.2 Module lists | done (to lyrics) | 2026-12-06 | same run: st_core, st_catalog, st_musicbrainz, st_spotify, st_youtube, st_ytmusic, st_lyrics, quickjs-ng, YoutubeExplode, qrcodegen, Xiph libraries build for both SDKs | `ST_IOS_<module>` switches; audio, player, gfx, ui, recognize, video, app stay OFF until P4-P7; `ST_BUILD_TESTS` is forced OFF on iOS until P3 |
+| P2.3 App bundle, Info.plist, make-ipa | done | 2026-12-06 | same run: `packaging/ios/make-ipa.sh` made `Electra-check.ipa` from a stand-in executable: Info.plist, `Assets.car` with AppIcon and LaunchBackground, icon PNGs, cacert.pem, fonts.conf (`logs/ipa-contents.txt`, `ipa-assets.txt`) | the icon is a placeholder (bolt in the app's accent colours); the .ipa is not installed anywhere yet |
+| P3.1 Paths_ios | built | 2026-12-06 | compiled into st_core in the run above | pulled forward so st_core builds; not run yet (needs the test app of P3) |
+| P3.2 Secret_ios | built | 2026-12-06 | compiled into st_core in the run above | not run yet: Keychain behaviour in a real app and the derived-key fallback are untested |
 | P3.3 GLib ↔ CFRunLoop main loop | todo | | | |
 | P3.4 HTTP CA bundle, proxy | todo | | | |
 | P3.5 Crash handler, memory stats | todo | | | |
