@@ -113,6 +113,10 @@ public:
     // widgets are skipped by keyboard navigation.
     bool focusable = false;
     bool isDragRegion = false;         // title-bar: empty areas that move the window
+    // iPadOS: a press on this widget keeps the touch when the finger moves (sliders, the seek bar, a splitter, a list
+    // that reorders): the move drags it instead of scrolling the content under it. Other widgets that took the press
+    // are released without a click when a pan starts, and the pan scrolls. Ignored on the desktop.
+    bool touchDrag = false;
     bool isMaximizeButton = false;     // Windows 11 snap layouts
 
     virtual void onMouseEnter() {}

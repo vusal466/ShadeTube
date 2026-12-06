@@ -196,6 +196,24 @@ public:
     HANDLE frameWaitable() const { return target_ ? target_->frameLatencyWaitable() : nullptr; }
 #endif
 
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS (docs/ipad/P5-CONTRACT.md): the space the system takes inside the window, in DIPs: the status bar and the home
+    // indicator (safe area), the on-screen keyboard (bottom). The app's title row starts below `top`, the player bar ends
+    // above `bottom`, the backdrop is painted behind them. onInsetsChanged runs after a change, before the next frame.
+    struct Insets {
+        float top = 0, left = 0, bottom = 0, right = 0;
+    };
+    Insets safeInsets() const { return safe_; }       // the safe area alone
+    Insets contentInsets() const {                    // safe area, the bottom raised by the keyboard when it is higher
+        Insets i = safe_;
+        i.bottom = keyboardInset_ > i.bottom ? keyboardInset_ : i.bottom;
+        return i;
+    }
+    std::function<void()> onInsetsChanged;
+    // The status bar / the home indicator while this window is the one the user sees (Now Playing full screen).
+    bool prefersHomeIndicatorHidden = false;
+#endif
+
     // Focus
     //
     // Keyboard navigation: Tab / Shift+Tab move through the focusable, visible, enabled, non-empty widgets in tree
@@ -363,6 +381,10 @@ private:
     struct Gtk;                        // the GTK widgets, the frame image, input state (Window_gtk.cpp)
     std::unique_ptr<Gtk> gtk_;
     float scale_ = 1.f;                // pixels per DIP (the surface scale times the zoom)
+#if defined(ST_IOS) && ST_IOS
+    Insets safe_{};
+    float keyboardInset_ = 0;
+#endif
     double areaWakeAt_ = 1e300;        // invalidateAfterShown(ms, area): when, and the union of the areas
     Rect wakeArea_{};
     friend struct WindowGtkAccess;
