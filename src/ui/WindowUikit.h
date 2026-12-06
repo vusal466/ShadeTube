@@ -27,6 +27,9 @@ inline Point fromView(CGPoint p, float zoom) { return {static_cast<float>(p.x / 
 // Modifier flags as the shared widgets see them (Window_gtk.cpp's MK_*): Ctrl includes the ⌘ key (commandAsCtrl).
 constexpr uintptr_t kKeyShift = 0x0004, kKeyControl = 0x0008;
 
+class TouchController;
+class KeyboardController;
+
 // ---- W: what the other pieces call -------------------------------------------------------------------------------------
 // (Window_uikit.mm defines all of this through WindowGtkAccess; each call ends with the invalidate() GTK's handlers do.)
 struct Access {
@@ -67,6 +70,9 @@ struct Access {
     static Window* activeWindow();
     // The canvas view of a window (STCanvasView, a UIView*); the pieces add recognizers and subviews to it.
     static UIView* view(Window& w);
+    // The window's controllers (created by W with the window; non-null while it exists). The test app injects input through them.
+    static TouchController* touch(Window& w);
+    static KeyboardController* keyboard(Window& w);
     // Keyboard overlap and the device's safe area changed (set by K and W): content insets in DIPs, see Window.h.
     static void setKeyboardInset(Window& w, float bottomDip);
 };
