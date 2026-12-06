@@ -22,8 +22,13 @@
 #include <unistd.h>
 
 #include <cstdlib>
+#include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <iterator>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>   // _NSGetExecutablePath (no /proc on macOS / iOS)
+#endif
 #endif
 
 namespace st::testenv {
@@ -75,6 +80,15 @@ inline std::filesystem::path exePath() {
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     return std::filesystem::path(exe);
+#elif defined(__APPLE__)
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::string buf(size, '\0');
+    if (_NSGetExecutablePath(buf.data(), &size) != 0) return {};
+    buf.resize(std::strlen(buf.c_str()));
+    std::error_code ec;
+    const std::filesystem::path p = std::filesystem::canonical(buf, ec);
+    return ec ? std::filesystem::path{} : p;
 #else
     std::error_code ec;
     return std::filesystem::read_symlink("/proc/self/exe", ec);

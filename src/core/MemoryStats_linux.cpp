@@ -10,6 +10,11 @@
 #include "core/MemoryStats.h"
 
 #include <malloc.h>
+#if defined(ST_IOS) && ST_IOS
+#include <mach/mach.h>      // task_info, task_threads
+#include <malloc/malloc.h>  // malloc_zone_statistics
+#define ST_MEM_MACH 1       // iPadOS: no /proc; the Mach task's numbers
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -27,6 +32,7 @@ namespace {
 
 double mb(uint64_t bytes) { return static_cast<double>(bytes) / (1024.0 * 1024.0); }
 
+#ifndef ST_MEM_MACH
 // "Key:   1234 kB" lines of a /proc file.
 std::map<std::string, uint64_t> kbFields(const char* file) {
     std::map<std::string, uint64_t> out;
@@ -67,9 +73,31 @@ uint64_t imageResident() {
     }
     return total;
 }
+#endif
 
 } // namespace
 
+#ifdef ST_MEM_MACH
+// iPadOS (docs/ipad/PLAN.md P3.5): what Xcode's memory gauge shows. phys_footprint = the dirty + compressed memory the
+// system charges the app for (what jetsam judges); internal = resident private pages; external = resident file-backed.
+Snapshot take() {
+    Snapshot s;
+    task_vm_info_data_t info{};
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) == KERN_SUCCESS) {
+        s.privateCommit = info.phys_footprint;
+        s.workingSet = info.resident_size;
+        s.privateWorkingSet = info.internal;
+        s.committedPrivate = info.internal + info.compressed;
+        s.committedMapped = info.external;
+    }
+    malloc_statistics_t heap{};
+    malloc_zone_statistics(nullptr, &heap);   // every zone
+    s.heapCommitted = heap.size_allocated;
+    s.heapAllocated = heap.size_in_use;
+    return s;
+}
+#else
 Snapshot take() {
     Snapshot s;
     auto status = kbFields("/proc/self/status");
@@ -88,6 +116,7 @@ Snapshot take() {
 #endif
     return s;
 }
+#endif
 
 std::string describe(const Snapshot& s) {
     return std::format("commit {:.1f} MB, private ws {:.1f} MB, ws {:.1f} MB | private {:.1f} MB (heap {:.1f}/{:.1f} MB), "
@@ -96,6 +125,20 @@ std::string describe(const Snapshot& s) {
                        mb(s.heapAllocated), mb(s.heapCommitted), mb(s.committedMapped), mb(s.committedImage));
 }
 
+#ifdef ST_MEM_MACH
+// No per-mapping breakdown on iOS (no /proc): the totals and the thread count.
+std::string detailedReport() {
+    std::string out = "memory: " + describe(take()) + "\n";
+    thread_act_array_t threads = nullptr;
+    mach_msg_type_number_t count = 0;
+    if (task_threads(mach_task_self(), &threads, &count) == KERN_SUCCESS) {
+        out += std::format("  Threads: {}\n", count);
+        for (mach_msg_type_number_t i = 0; i < count; ++i) mach_port_deallocate(mach_task_self(), threads[i]);
+        vm_deallocate(mach_task_self(), reinterpret_cast<vm_address_t>(threads), count * sizeof(thread_t));
+    }
+    return out;
+}
+#else
 std::string detailedReport() {
     const Snapshot s = take();
     std::string out = "memory: " + describe(s) + "\n";
@@ -133,5 +176,6 @@ std::string detailedReport() {
     }
     return out;
 }
+#endif
 
 } // namespace st::mem

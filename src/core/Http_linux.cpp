@@ -12,6 +12,10 @@
 
 #include <curl/curl.h>
 
+#if defined(ST_IOS) && ST_IOS
+#include "core/CaBundle_ios.h"
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -199,6 +203,10 @@ void prepare(CURL* h, const std::string& url) {
     curl_easy_setopt(h, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
 #endif
     curl_easy_setopt(h, CURLOPT_SUPPRESS_CONNECT_HEADERS, 1L);
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS: no system CA path; the app's own bundle (core/CaBundle_ios; libcurl copies the string).
+    if (const std::string& ca = caBundlePath(); !ca.empty()) curl_easy_setopt(h, CURLOPT_CAINFO, ca.c_str());
+#endif
     // The address family (set every time: handles are reused) only for a direct transfer: through a proxy it would be
     // the family of the connection to the proxy, and the proxy decides the route to YouTube (an IPv4-only proxy with
     // an IPv6 exit hands out ip=<IPv6> stream URLs).

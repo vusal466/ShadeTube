@@ -104,11 +104,23 @@ jobs:
         run: |
           set -o pipefail
           ./build-ios.sh Debug iphonesimulator 2>&1 | tee out/logs/build-simulator.txt
+      - name: Tests (run inside the simulator)
+        if: always()
+        run: |
+          tools/ios/run-tests.sh build/ios-iphonesimulator-debug
+      - name: Run loop test app (GLib on the UIKit main loop)
+        if: always()
+        run: |
+          set -o pipefail
+          tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/runloop_app/runloop_app 2>&1 | tee out/logs/runloop.txt
+          grep -q '^runloop: ok' out/logs/runloop.txt
       - name: Dependencies (device)
         env:
           ST_IOS_LOGS: ${{ github.workspace }}/out/logs
         run: tools/ios/build-deps.sh iphoneos
       - name: Build (device)
+        env:
+          ST_BUILD_TESTS: "OFF"
         run: |
           set -o pipefail
           ./build-ios.sh Release iphoneos 2>&1 | tee out/logs/build-device.txt

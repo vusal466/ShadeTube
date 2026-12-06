@@ -11,7 +11,7 @@ DIR="build/ios-$SDK-$(echo "$CONFIG" | tr '[:upper:]' '[:lower:]')"
 # pkg-config sees the iOS libraries only (LIBDIR, never PATH: the Mac's must not leak in).
 export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
 unset PKG_CONFIG_PATH
-[ -f "$DIR/build.ninja" ] || cmake -S . -B "$DIR" -G Ninja -DCMAKE_BUILD_TYPE="$CONFIG" -DST_BUILD_TESTS=OFF \
+[ -f "$DIR/build.ninja" ] || cmake -S . -B "$DIR" -G Ninja -DCMAKE_BUILD_TYPE="$CONFIG" -DST_BUILD_TESTS="${ST_BUILD_TESTS:-ON}" \
     -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 -DCMAKE_MACOSX_BUNDLE=OFF -DCMAKE_PREFIX_PATH="$DEPS" \
     -DCMAKE_FIND_ROOT_PATH="$DEPS" -DOPENSSL_ROOT_DIR="$DEPS" -DOPENSSL_USE_STATIC_LIBS=ON -DST_IOS_DEPS="$DEPS"

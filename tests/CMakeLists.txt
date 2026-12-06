@@ -11,6 +11,60 @@ if(WIN32)
     return()
 endif()
 
+# iPadOS (docs/ipad/PLAN.md P3): the offline programs whose code is in the modules ported so far (the ST_IOS_* switches
+# in the top-level CMakeLists.txt: core, catalog, musicbrainz, spotify, youtube, ytmusic, lyrics), run inside the
+# simulator by tools/ios/run-tests.sh. Grow the list with the modules (P4-P7).
+# Left out for now (they link or compile what is not on iOS yet, or need what iOS lacks):
+#   audio, audiocache, audiodsp, autoeq, automix, cast, codecs, crossfeed, downloads, key, liveaudio, localscan,
+#   lyrics (st_audio, the null backend), playback, preview, queues, queueundo, recognize, smartshuffle, tags, tempo,
+#   video, visualizer     st_audio / st_player / st_gfx / st_video / st_recognize (P4-P7, P11)
+#   browse, library, uiport                      st_ui (P5)
+#   collections, daylist, tags                   test helper targets (st_edit, st_test, st_embed, st_linux) or st_ui
+#   coreport, streamquality, worldmap            st_embed (assets embedded into the program: st_embed_assets ALL needs
+#                                                the Mach-O .incbin form on iOS too: check with the first run)
+#   desktop, login, smtc                         GTK / WebKit / MPRIS (st_linux)
+#   remote                                       app/RemoteServer.cpp includes <net/if_arp.h>, which the iOS SDK lacks
+#   ytmhistory/ytmsync are in: they need only core + GLib (SHA-1)
+set(_ios_tests
+    accounts
+    altsource
+    audiobooks
+    contentfilter
+    credits
+    history
+    homecontrols
+    jam
+    jsengine
+    links
+    matching
+    musicbrainz
+    network
+    newreleases
+    podcasts
+    proxy
+    radio
+    review
+    rules
+    scrobble
+    services
+    smartlists
+    sponsorblock
+    stats
+    userdata
+    ytmhistory
+    ytmsync
+    ytmusic
+)
+if(ST_IOS)
+    foreach(_dir ${_ios_tests})
+        add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${_dir})
+    endforeach()
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/ios)
+        add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/ios)   # the UIKit run loop test app
+    endif()
+    return()
+endif()
+
 # Linux: only the folders whose programs build there (their modules are ON in the top-level CMakeLists.txt and their
 # sources are ported). Add yours when it builds and passes on Linux, one line each, in alphabetical order.
 # tests/TestEnv.h (console, temp folder, environment, the UI queue) and tests/TestSocket.h (Winsock names over BSD

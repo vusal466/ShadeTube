@@ -11,6 +11,10 @@
 #include <gio/gio.h>
 #include <unistd.h>
 
+#if defined(ST_IOS) && ST_IOS
+#include "core/Proxy_ios.h"
+#endif
+
 #include <chrono>
 #include <format>
 #include <mutex>
@@ -52,6 +56,10 @@ std::string named(const Config& c) {
 
 // GNOME's proxy (Settings › Network › Proxy, manual mode): the HTTPS one, else the SOCKS one. Read at most every few
 // seconds (GSettings reads are cheap but each request asks). "" when unset, automatic (PAC) or not on GNOME.
+// iPadOS: the system proxy of the Wi-Fi / VPN settings instead (Proxy_ios.mm); GSettings has no schemas there.
+#if defined(ST_IOS) && ST_IOS
+std::string gnomeProxy() { return iosSystemProxy(); }
+#else
 std::string gnomeProxy() {
     static std::mutex m;
     static std::string cached;
@@ -81,6 +89,7 @@ std::string gnomeProxy() {
     g_object_unref(settings);
     return cached;
 }
+#endif
 
 bool envProxySet() {
     for (const char* v : {"http_proxy", "HTTP_PROXY", "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"})

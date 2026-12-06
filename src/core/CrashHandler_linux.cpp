@@ -11,6 +11,9 @@
 #include "core/Paths.h"
 
 #include <execinfo.h>
+#if defined(ST_IOS) && ST_IOS
+#include <mach-o/dyld.h>   // the load addresses of the images (no /proc/self/maps on iOS)
+#endif
 #include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
@@ -22,6 +25,7 @@
 #include <cstring>
 #include <ctime>
 #include <exception>
+#include <format>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -40,6 +44,9 @@ struct State {
     long utcOffset = 0;              // seconds, taken at install (localtime is not async-signal-safe)
     std::atomic<int> claimed{0};     // the first crashing thread reports
     std::vector<char> altStack;
+#if defined(ST_IOS) && ST_IOS
+    std::string images;              // "<load address> <slide> <path>" per image, made by install() (not while crashing)
+#endif
 };
 State g;
 
@@ -127,10 +134,19 @@ void writeReport(int sig, const siginfo_t* info) {
         num(buf, reinterpret_cast<uintptr_t>(info->si_addr), 16, 1);
         put(fd, buf);
     }
+#if defined(ST_IOS) && ST_IOS
+    put(fd, "\nbacktrace (atos -arch arm64 -o <the executable> -l <its load address> <frame address> resolves a frame):\n");
+#else
     put(fd, "\nbacktrace (addr2line -e <the executable> -f -C <offset> resolves the +0x... offsets):\n");
+#endif
     void* frames[128];
     const int n = ::backtrace(frames, 128);
     ::backtrace_symbols_fd(frames, n, fd);
+#if defined(ST_IOS) && ST_IOS
+    // iOS has no /proc/self/maps: the images' load addresses and slides, listed when the handler was installed.
+    put(fd, "images (load address, slide, path):\n");
+    put(fd, g.images.c_str());
+#else
     put(fd, "maps:\n");
     // The load addresses, so the frames can be resolved later (the executable is position-independent).
     if (const int maps = ::open("/proc/self/maps", O_RDONLY | O_CLOEXEC); maps >= 0) {
@@ -138,6 +154,7 @@ void writeReport(int sig, const siginfo_t* info) {
         for (ssize_t got; (got = ::read(maps, chunk, sizeof chunk)) > 0;) (void)!::write(fd, chunk, static_cast<size_t>(got));
         ::close(maps);
     }
+#endif
     ::close(fd);
 
     std::strcpy(path, g.dir);
@@ -203,6 +220,13 @@ void install() {
     std::tm local{};
     localtime_r(&t, &local);
     g.utcOffset = local.tm_gmtoff;
+#if defined(ST_IOS) && ST_IOS
+    for (uint32_t i = 0; i < _dyld_image_count(); ++i) {
+        const char* path = _dyld_get_image_name(i);
+        g.images += std::format("0x{:x} 0x{:x} {}\n", reinterpret_cast<uintptr_t>(_dyld_get_image_header(i)),
+                                static_cast<uintptr_t>(_dyld_get_image_vmaddr_slide(i)), path ? path : "?");
+    }
+#endif
     // backtrace() loads libgcc on its first call (it allocates): do that now, not while crashing.
     void* warm[4];
     ::backtrace(warm, 4);
