@@ -135,6 +135,12 @@ jobs:
           sleep 5
           tools/ios/sim.sh screenshot out/screens/ui_gallery-final.png
           xcrun simctl terminate "$UDID" az.electra.ipad || true
+      - name: App (connect screen, screenshot after 8 s; run inside the simulator)
+        if: always()
+        run: |
+          set -o pipefail
+          tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --sandbox --screenshot 8000             "$PWD/out/screens/app-connect.png" 2>&1 | tee out/logs/app-connect.txt
+          grep -q '^electra: screenshot saved' out/logs/app-connect.txt
       - name: Drawing test (text, canvas, icons; run inside the simulator)
         if: always()
         run: |
