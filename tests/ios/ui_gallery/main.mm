@@ -630,6 +630,8 @@ void finish() {
     else std::printf("ui_gallery: FAILED: %d\n", g.failures);
     std::fflush(stdout);
     std::fflush(stderr);
+    // `simctl launch --console` relays the app's output asynchronously: a process that ends at once loses its last lines.
+    usleep(1500000);
     _exit(g.failures == 0 ? 0 : 1);   // the app ends itself: CI must not hang; no teardown that could crash after the verdict
 }
 

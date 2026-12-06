@@ -68,6 +68,7 @@ void finish() {
     else
         std::printf("runloop: FAILED: %s\n", g.failure.c_str());
     std::fflush(stdout);
+    usleep(1500000);   // simctl's console relay is asynchronous: an app that ends at once loses its last lines
     std::exit(g.failure.empty() ? 0 : 1);
 }
 
