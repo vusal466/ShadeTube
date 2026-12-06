@@ -88,7 +88,12 @@ inline int posix_fallocate(int fd, off_t offset, off_t length) {
 }
 
 // <net/if_arp.h>: Darwin defines only a few ARPHRD_ types (the /sys/class/net they are compared with doesn't exist).
+#if __has_include(<net/if_arp.h>)
 #include <net/if_arp.h>
+#endif
+#ifndef ARPHRD_ETHER   // iOS's SDK has no <net/if_arp.h> at all
+#define ARPHRD_ETHER 1
+#endif
 #ifndef ARPHRD_PPP
 #define ARPHRD_PPP 512
 #endif
