@@ -74,8 +74,7 @@ static int checkNetwork(const char* cacert) {
     const CURLcode rc = curl_easy_perform(easy);
     long status = 0;
     curl_easy_getinfo(easy, CURLINFO_RESPONSE_CODE, &status);
-    printf("GET https://music.youtube.com/ with the bundled CAs: %s, HTTP %ld
-", curl_easy_strerror(rc), status);
+    printf("GET https://music.youtube.com/ with the bundled CAs: %s, HTTP %ld\n", curl_easy_strerror(rc), status);
     curl_easy_cleanup(easy);
     if (rc != CURLE_OK || status < 200 || status >= 400) return 14;
     curl_global_cleanup();
@@ -191,8 +190,7 @@ static int checkFontMatches(const char* fontDir) {
     FcPattern* matched = FcFontMatch(config, sans, &result);
     FcChar8 *family = NULL, *file = NULL;
     if (!matched || FcPatternGetString(matched, FC_FAMILY, 0, &family) != FcResultMatch) return 70;
-    printf("fontconfig: sans -> %s
-", family);
+    printf("fontconfig: sans -> %s\n", family);
     FcPatternDestroy(matched);
     FcPatternDestroy(sans);
 
@@ -207,8 +205,7 @@ static int checkFontMatches(const char* fontDir) {
     if (!matched || FcPatternGetString(matched, FC_FAMILY, 0, &family) != FcResultMatch ||
         FcPatternGetString(matched, FC_FILE, 0, &file) != FcResultMatch)
         return 71;
-    printf("fontconfig: U+65E5 -> %s (%s)
-", family, file);
+    printf("fontconfig: U+65E5 -> %s (%s)\n", family, file);
     const int own = strncmp((const char*)file, fontDir, strlen(fontDir)) == 0;
     FcPatternDestroy(matched);
     FcPatternDestroy(cjk);
