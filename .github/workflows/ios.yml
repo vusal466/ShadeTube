@@ -166,6 +166,13 @@ jobs:
           grep -E 'electra: output|audio session|now playing|audiofocus' out/logs/app-playing.txt out/logs/app-playing-logs/* 2>/dev/null | head -20 || true
           test "$status" -eq 0
           sh tools/ios/check-playback.sh out/logs/app-playing.txt
+      - name: Audio output test (null backend and Core Audio; run inside the simulator)
+        if: always()
+        run: |
+          mkdir -p out/logs
+          SIMCTL_CHILD_SHADETUBE_AUDIO_BACKEND=null tools/ios/sim.sh spawn "$PWD/build/ios-iphonesimulator-debug/tests/ios/audio_out/audio_out" 2>&1 | tee out/logs/audio_out_null.txt || true
+          tools/ios/sim.sh spawn "$PWD/build/ios-iphonesimulator-debug/tests/ios/audio_out/audio_out" 2>&1 | tee out/logs/audio_out_coreaudio.txt || true
+          grep -q '^audio_out: ok' out/logs/audio_out_null.txt
       - name: Drawing test (text, canvas, icons; run inside the simulator)
         if: always()
         run: |

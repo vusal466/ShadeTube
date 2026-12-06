@@ -1,6 +1,9 @@
 #include "audio/CurlCommon.h"
 
 #include "core/Http.h"
+#if defined(ST_IOS) && ST_IOS
+#include "core/CaBundle_ios.h"
+#endif
 #include "core/Proxy.h"
 
 #include <format>
@@ -36,6 +39,10 @@ void setCommon(CURL* easy, const std::string& userAgent, long connectSeconds, lo
     curl_easy_setopt(easy, CURLOPT_HTTP_VERSION, static_cast<long>(CURL_HTTP_VERSION_2TLS));
     curl_easy_setopt(easy, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(easy, CURLOPT_SSL_VERIFYHOST, 2L);
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS has no system CA path: the app's own bundle (core/CaBundle_ios; libcurl copies the string).
+    if (const std::string& ca = st::http::caBundlePath(); !ca.empty()) curl_easy_setopt(easy, CURLOPT_CAINFO, ca.c_str());
+#endif
     curl_easy_setopt(easy, CURLOPT_TCP_KEEPALIVE, 1L);
 }
 
