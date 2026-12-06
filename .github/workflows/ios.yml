@@ -62,7 +62,7 @@ jobs:
         run: |
           command -v pkg-config || brew install pkgconf
           python3 -m venv build/ios-tools
-          build/ios-tools/bin/pip install --quiet meson==1.9.1 ninja packaging
+          build/ios-tools/bin/pip install --quiet meson==1.12.1 ninja packaging
           echo "$PWD/build/ios-tools/bin" >> "$GITHUB_PATH"
       # Restored and saved apart so a failed run keeps what it did build (build-deps.sh skips stamped libraries).
       - name: Dependencies cache (restore)
