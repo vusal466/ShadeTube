@@ -134,6 +134,9 @@ bool activate() {
     State& d = st();
     observe();
     if (d.active.load()) return true;
+    static std::mutex once;   // the audio context and the watchers may ask at the same time: one sets it up, once
+    std::lock_guard lock(once);
+    if (d.active.load()) return true;
     const bool ok = configure();
     if (ok) {
         const Format f = format();

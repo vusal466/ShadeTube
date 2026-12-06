@@ -20138,7 +20138,7 @@ Timing
         ma_uint64 newTimeCounter = mach_absolute_time();
         ma_uint64 oldTimeCounter = pTimer->counter;
 
-        return (newTimeCounter - oldTimeCounter) / g_ma_TimerFrequency;
+        return (double)(newTimeCounter - oldTimeCounter) / g_ma_TimerFrequency;   /* ShadeTube: was an integer division (whole seconds) */
     }
 #elif defined(MA_EMSCRIPTEN)
     static MA_INLINE void ma_timer_init(ma_timer* pTimer)

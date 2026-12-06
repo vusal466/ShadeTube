@@ -15,15 +15,15 @@ endif()
 # in the top-level CMakeLists.txt: core, catalog, musicbrainz, spotify, youtube, ytmusic, lyrics), run inside the
 # simulator by tools/ios/run-tests.sh. Grow the list with the modules (P4-P7).
 # Left out for now (they link or compile what is not on iOS yet, or need what iOS lacks):
-#   audio, audiocache, audiodsp, autoeq, automix, cast, codecs, crossfeed, downloads, key, liveaudio, localscan,
-#   lyrics (st_audio, the null backend), playback, preview, queues, queueundo, recognize, smartshuffle, tags, tempo,
-#   video, visualizer     st_audio / st_player / st_gfx / st_video / st_recognize (P4-P7, P11)
+#   autoeq, automix, cast, downloads, localscan, lyrics, preview, queueundo, recognize, smartshuffle, tags,
+#   video, visualizer     not tried yet (st_audio / st_player / st_video / st_recognize; P7 added the audio ones above)
 #   browse, library, uiport                      st_ui (P5)
 #   collections, daylist, tags                   test helper targets (st_edit, st_test, st_embed, st_linux) or st_ui
 #   coreport, streamquality, worldmap            st_embed (assets embedded into the program: st_embed_assets ALL needs
 #                                                the Mach-O .incbin form on iOS too: check with the first run)
 #   desktop, login, smtc                         GTK / WebKit / MPRIS (st_linux)
 #   remote                                       app/RemoteServer.cpp includes <net/if_arp.h>, which the iOS SDK lacks
+#   liveaudio                                    its mock Icecast server is a Python script (no Python in the simulator)
 #   ytmhistory/ytmsync are in: they need only core + GLib (SHA-1)
 set(_ios_tests
     accounts
@@ -42,7 +42,6 @@ set(_ios_tests
     jsengine
     key
     links
-    liveaudio
     matching
     musicbrainz
     network

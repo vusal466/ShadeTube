@@ -6,6 +6,9 @@
 //     --webm       the whole run on YouTube's Opus / WebM streams (the built-in decoder) instead of AAC / MP4
 //     --exclusive  WASAPI exclusive mode on the default device (falls back to shared mode when it is refused)
 #include "audio/AudioEngine.h"
+
+#include <YoutubeExplode/Http/HttpClient.hpp>
+#include <cstdlib>
 #include "core/Log.h"
 
 #include <YoutubeExplode.hpp>
@@ -176,7 +179,10 @@ int main(int argc, char** argv) {
     auto enginePtr = std::make_unique<AudioEngine>(callbacks);
     if (exclusive) enginePtr->setExclusive(true);
 
-    YoutubeExplode::YoutubeClient yt;
+    // SHADETUBE_CA_BUNDLE: where the system has no CA path libcurl knows (the iPad simulator: tools/ios/run-tests.sh).
+    YoutubeExplode::Http::HttpClientOptions httpOptions;
+    if (const char* ca = std::getenv("SHADETUBE_CA_BUNDLE"); ca && *ca) httpOptions.caBundlePath = ca;
+    YoutubeExplode::YoutubeClient yt(YoutubeExplode::Http::createDefaultHttpClient(httpOptions));
     say("Resolving streams...");
     auto a = resolve(yt, idA, container, 1);
     auto b = resolve(yt, idB, container, 2);

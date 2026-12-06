@@ -1,5 +1,6 @@
-# miniaudio 0.11.26 by David Reid, vendored unchanged from https://github.com/mackron/miniaudio (miniaudio.h and its
-# two-line miniaudio.c, tag 0.11.26). Public domain or MIT-0: see LICENSE. The audio output on Linux
+# miniaudio 0.11.26 by David Reid, vendored from https://github.com/mackron/miniaudio (miniaudio.h and its
+# two-line miniaudio.c, tag 0.11.26) with one fix: the mach_absolute_time timer (taken on iOS, where
+# MAC_OS_X_VERSION_MIN_REQUIRED is not defined) divided integers, so the null device's clock ran in whole seconds. Public domain or MIT-0: see LICENSE. The audio output on Linux
 # (src/audio/MiniaudioOutput): PulseAudio (PipeWire's pulse server too), ALSA, and the null backend for tests. The
 # backends' libraries are loaded at run time (dlopen), so nothing links against libpulse / libasound.
 add_library(miniaudio STATIC miniaudio.c miniaudio.h)
