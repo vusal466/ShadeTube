@@ -6386,6 +6386,14 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   and launches a UIKit test app. APFS refuses file names that are not valid UTF-8, so `userdata_test` skips that part.
   `Http` takes the CA bundle from the app bundle (`core/CaBundle_ios.mm`), the system proxy comes from CFNetwork
   (`core/Proxy_ios.mm`).
+- **Drawing on iOS** (`st_gfx`, `ST_IOS_gfx`): the Linux sources (cairo, Pango, fontconfig, libjpeg-turbo / libpng / libwebp) with
+  two changes: icons come from `Icons_lunasvg.cpp` (lunasvg + plutovg, found in `build/ios-deps/<sdk>`; librsvg is Rust and
+  not built) and `Fonts::init` first calls `prepareFontconfigIos()` (`FontConfig_ios.mm`), which sets `FONTCONFIG_FILE` to
+  the bundle's `fonts.conf` (system fonts for CJK / emoji; the app's own fonts are added from the embedded resources).
+  Floating-point `std::from_chars` is unavailable below iOS 26: use `strtof` / `strtod` under `ST_IOS`.
+  `tests/ios/gfx/gfx_test <assets> <out dir>` (run with `sim.sh spawn`, `FONTCONFIG_FILE=assets/ios/fonts.conf`) checks text,
+  canvas, every icon and the logo recolor and writes PNG sheets to `out/screens`. It is not in `_ios_tests` (it needs
+  arguments); the CI step "Drawing test" runs it.
 
 ## 4. Coding conventions
 
