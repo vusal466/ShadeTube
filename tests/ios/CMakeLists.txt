@@ -5,3 +5,4 @@ target_link_libraries(runloop_app PRIVATE st_core "-framework UIKit" "-framework
 add_subdirectory(gfx)
 add_subdirectory(ui_gallery)
 add_subdirectory(audio_out)
+add_subdirectory(login_app)

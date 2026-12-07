@@ -173,6 +173,22 @@ jobs:
           SIMCTL_CHILD_SHADETUBE_AUDIO_BACKEND=null tools/ios/sim.sh spawn "$PWD/build/ios-iphonesimulator-debug/tests/ios/audio_out/audio_out" 2>&1 | tee out/logs/audio_out_null.txt || true
           tools/ios/sim.sh spawn "$PWD/build/ios-iphonesimulator-debug/tests/ios/audio_out/audio_out" 2>&1 | tee out/logs/audio_out_coreaudio.txt || true
           grep -q '^audio_out: ok' out/logs/audio_out_null.txt
+      - name: Sign-in sheet test (WKWebView against a fake local page; run inside the simulator)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens out/logs
+          # The simulator's own screenshot while the test holds the start page (the sheet is UIKit + WebKit, not our canvas).
+          ( for i in $(seq 1 240); do
+              if grep -q 'start page shown, holding' build/ios-run-app/console.txt 2>/dev/null; then
+                sleep 2; xcrun simctl io booted screenshot out/screens/login-sheet.png >/dev/null 2>&1; break
+              fi
+              sleep 0.5
+            done ) &
+          sleep 1
+          tools/ios/run-app.sh build/ios-iphonesimulator-debug/tests/ios/login_app/login_app 2>&1 | tee out/logs/login_app.txt
+          wait || true
+          grep -q '^login_app: ok' out/logs/login_app.txt
       - name: Drawing test (text, canvas, icons; run inside the simulator)
         if: always()
         run: |

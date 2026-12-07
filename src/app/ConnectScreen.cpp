@@ -54,6 +54,8 @@ ConnectScreen::ConnectScreen()
     : brand_(L"ShadeTube", type::body.withSize(20).withWeight(700)),
 #ifdef _WIN32
       tag_(toUpperTr(tr(L"NATIVE · DIRECT2D")), type::monoLabel),
+#elif defined(ST_IOS) && ST_IOS
+      tag_(toUpperTr(tr(L"NATIVE · UIKIT · CAIRO")), type::monoLabel),
 #else
       tag_(toUpperTr(tr(L"NATIVE · GTK 4 · CAIRO")), type::monoLabel),   // the window and renderer
 #endif
@@ -64,8 +66,16 @@ ConnectScreen::ConnectScreen()
       stepsHead_(toUpperTr(tr(L"NASIL ÇALIŞIR")), type::monoLabel),
       // Not upper-cased: Turkish casing would spell the brand "SPOTİFY".
       without_(tr(L"Spotify olmadan keşfet"), type::caption) {
+#if defined(ST_IOS) && ST_IOS
+    // The sign-in sheet is a web view (app/LoginWindow_ios.mm): Google refuses embedded browsers, and the other social
+    // buttons may too, so the step says which way in works.
+    steps_[0] = gfx::Text(tr(L"Spotify hesabınla giriş yap (e-posta ve şifreyle; Google, Apple ve Facebook düğmeleri burada "
+                             L"çalışmayabilir). Şifren doğrudan Spotify'a gider."),
+                          type::body, wrapOpts(3));
+#else
     steps_[0] = gfx::Text(tr(L"Spotify hesabınla giriş yap — şifren ShadeTube'a değil, doğrudan Spotify'a gider."),
                           type::body, wrapOpts(3));
+#endif
     steps_[1] = gfx::Text(tr(L"Profilin, çalma listelerin, kaydettiğin albümler ve takip ettiğin sanatçılar gelsin."),
                           type::body, wrapOpts(3));
     steps_[2] = gfx::Text(tr(L"Bir şarkı çal: eşleşen YouTube kaydından, kesintisiz çalar."), type::body, wrapOpts(3));
