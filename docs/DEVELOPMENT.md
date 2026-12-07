@@ -6450,7 +6450,22 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   so a `Dispatcher::post` from a UIKit callback waited until the helper thread's poll returned for another reason (up to the
   next GLib timer, 250 ms in the app; forever in login_app). The run loop's BeforeWaiting observer now calls
   `g_main_context_wakeup` while a poll is in flight; `tests/ios/runloop_app` checks a post from `dispatch_after` runs within
-  100 ms.
+  100 ms. The sheet also reads the jar once a second while it is up (an `NSTimer`): WebKit's observer was late by more than
+  10 s on a busy CI runner (P9 run).
+- **Touch mode** (P9.1; `ui/TouchMode.h`, audit in `docs/ipad/P9-TOUCH-AUDIT.md`): `ui::touchMode()` is true on iPadOS
+  while the latest input was a finger / Pencil (`ui::sys::touchFirst`) and a `constexpr false` elsewhere, so desktop code
+  compiles as before; `ui::revealed(h)` is a hover-revealed control's visibility (1 in touch mode). In touch mode: no hover
+  tooltips (`Window::updateHover`); `TrackTable` shows "⋯" on every row, its hidden heart (unliked) and queue buttons take no
+  taps, and a press waits for the finger to lift (`touchRow_`; `onMouseUp` replays it as a click with `touchReplay_`), so a
+  press that becomes a scroll does nothing; a tap plays the row (not again when it is already the current song), the number
+  toggles pause, a long press is the row menu. Card play buttons (MediaCard, LibraryView grid, Home QuickTile, ArtistPage,
+  SearchPage top result, BlendPage, SmartListsPage), the station heart and the station tile pencil are always shown; the
+  queue panel's hidden "×" takes no taps (the row menu removes). `touchDrag = true` (a finger drags the widget instead of
+  scrolling) on `ui::Slider`, `ui::Knob`, `EqualizerView`, the colour picker's areas and `SidebarEdge`. First-run defaults
+  already fit touch (Rahat rows, 56 DIP; zoom 100). Dev: `SHADETUBE_TOUCH_DEMO="<ms>:<step>;…"` (`app/TouchDemo_ios.mm`)
+  injects scripted touches into the main window (`tap X Y`, `tapw <class> [dy]`, `pan X1 Y1 X2 Y2`, `hold X Y`, `tree
+  <class>`) and logs the widget under each; CI opens `--route "search:Rick Astley"`, taps the first song row and checks
+  `now playing:`.
 
 ## 4. Coding conventions
 
