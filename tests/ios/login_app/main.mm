@@ -183,7 +183,7 @@ void tick() {
 
 void openSpotify() {
     g_result.reset();
-    st::app::LoginWindow::open(nullptr, L"", [](std::string c) { g_result = std::move(c); });
+    st::app::LoginWindow::open(nullptr, L"", [](std::string c) { std::printf("login_app: onDone (%zu bytes)\n", c.size()); std::fflush(stdout); g_result = std::move(c); });
 }
 
 void buildScript() {
@@ -222,7 +222,7 @@ void buildScript() {
         spec.required = {"SAPISID", "SID"};
         spec.wholeJar = true;
         spec.logTag = "login_app";
-        st::app::LoginWindow::open(nullptr, L"", spec, [](std::string c) { g_result = std::move(c); });
+        st::app::LoginWindow::open(nullptr, L"", spec, [](std::string c) { std::printf("login_app: onDone (%zu bytes)\n", c.size()); std::fflush(stdout); g_result = std::move(c); });
     });
     add("onDone called", [] { return g_result.has_value(); }, 20s);
     add("not finished on the first page (SAPISID came with the second)", [] { return g_server.yt2 > 0; }, 0ms);

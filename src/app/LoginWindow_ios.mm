@@ -25,10 +25,18 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <utility>
 #include <vector>
+
+// tests/ios/login_app: each step of a finish on the console (the app's log is not there).
+#ifdef ST_LOGIN_TRACE
+#define TRACE(...) (std::fprintf(stdout, "login trace: " __VA_ARGS__), std::fputc('\n', stdout), std::fflush(stdout))
+#else
+#define TRACE(...) ((void)0)
+#endif
 
 namespace {
 
@@ -187,21 +195,25 @@ static __weak STLoginSheet* g_current = nil;   // the sheet on screen (test hook
 - (void)finishDismissing:(BOOL)dismiss {
     if (_finished) return;
     _finished = YES;
+    TRACE("finish (dismiss %d, result %s)", dismiss ? 1 : 0, _result.empty() ? "empty" : "set");
     // Leave the WebKit callback first (LoginWindow_mac.mm does the same).
     dispatch_async(dispatch_get_main_queue(), ^{
         [self->_cookies removeObserver:self];
         self->_view.navigationDelegate = nil;
         self->_view.UIDelegate = nil;
         [self->_view stopLoading];
+        TRACE("finish: on the main queue, presenting %p", (__bridge void*)self->_nav.presentingViewController);
         auto cb = std::move(self->_onDone);
         std::string result = std::move(self->_result);
         auto report = [cb = std::move(cb), result = std::move(result)]() mutable {
+            TRACE("finish: report (callback %d)", cb ? 1 : 0);
             if (cb) st::Dispatcher::post([cb = std::move(cb), result = std::move(result)]() mutable { cb(std::move(result)); });
         };
         if (dismiss && self->_nav.presentingViewController) {
             __block auto pending = std::move(report);
             [self->_nav.presentingViewController dismissViewControllerAnimated:YES
                                                                     completion:^{
+                                                                        TRACE("finish: dismissed");
                                                                         pending();
                                                                     }];
         } else {
