@@ -107,6 +107,36 @@ catalog::Track liveDisplay(const catalog::Track& station, const std::wstring& so
     return t;
 }
 
+// --route <spec> (dev, docs/DEVELOPMENT.md): the page a spec names ("search:<q>", "artist:<id>", "settings", ...); Home for
+// anything else (the panels and Now Playing specs are handled by the caller).
+Route routeFromArg(const std::string& arg) {
+    Route r{RouteKind::Home};
+    if (arg == "search") r = {RouteKind::Search};
+    else if (arg.rfind("search:", 0) == 0) r = {RouteKind::Search, arg.substr(7)};
+    else if (arg.rfind("artist:", 0) == 0) r = {RouteKind::Artist, arg.substr(7)};
+    else if (arg.rfind("album:", 0) == 0) r = {RouteKind::Album, arg.substr(6)};
+    else if (arg.rfind("playlist:", 0) == 0) r = {RouteKind::Playlist, arg.substr(9)};
+    else if (arg == "liked") r = {RouteKind::Liked};
+    else if (arg == "library") r = {RouteKind::Library};
+    else if (arg.rfind("library:", 0) == 0) r = {RouteKind::Library, arg.substr(8)};
+    else if (arg == "downloads") r = {RouteKind::Downloads};
+    else if (arg == "stats") r = {RouteKind::Stats};
+    else if (arg == "local") r = {RouteKind::LocalFiles};
+    else if (arg.rfind("local:", 0) == 0) r = {RouteKind::LocalFiles, arg.substr(6)};
+    else if (arg == "radio") r = {RouteKind::Radio};
+    else if (arg.rfind("radio:", 0) == 0) r = {RouteKind::Radio, arg.substr(6)};
+    else if (arg == "podcasts") r = {RouteKind::Podcasts};
+    else if (arg.rfind("podcasts:", 0) == 0) r = {RouteKind::Podcasts, arg.substr(9)};
+    else if (arg == "audiobooks") r = {RouteKind::Audiobooks};
+    else if (arg.rfind("audiobooks:", 0) == 0) r = {RouteKind::Audiobooks, arg.substr(11)};
+    else if (arg.rfind("smart:", 0) == 0) r = {RouteKind::SmartList, arg.substr(6)};
+    else if (arg == "releases") r = {RouteKind::NewReleases};
+    else if (arg.rfind("profile:", 0) == 0) r = {RouteKind::Profile, arg.substr(8)};
+    else if (arg == "settings") r = {RouteKind::Settings};
+    else if (arg.rfind("settings:", 0) == 0) r = {RouteKind::Settings, arg.substr(9)};
+    return r;
+}
+
 } // namespace
 
 #ifdef _WIN32
@@ -382,7 +412,14 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
         if (shell_) shell_->requestLayout();
         window_->invalidate();
     };
-    touchdemo::schedule(*window_);   // SHADETUBE_TOUCH_DEMO (dev)
+    // SHADETUBE_TOUCH_DEMO (dev): scripted touches; its "route" step goes to a page, Now Playing or the queue panel.
+    touchdemo::schedule(*window_, [this](const std::string& r) {
+        if (!shell_ || !router_) return;
+        if (r == "nowplaying") return ctx().toggleNowPlaying(true);
+        if (r == "queue" || r == "queue-off") return shell_->setQueueOpen(r == "queue");
+        if (shell_->nowPlaying()) ctx().toggleNowPlaying(false);
+        router_->navigate(routeFromArg(r));
+    });
 #endif
     window_->onCtrlWheel = [](float delta) { return display::onCtrlWheel(delta); };   // zoom
     display::scheduleKeysDemo();   // SHADETUBE_KEYS_DEMO (dev)
@@ -966,30 +1003,7 @@ void App::showShell() {
     if (Settings::get().friendActivityOpen || options_.route == "friends") shell_->setFriendsOpen(true);
     if (options_.route == "jam") shell_->setJamOpen(true);   // dev: the "Birlikte dinle" panel
     if (options_.route == "queue") shell_->setQueueOpen(true);   // dev: the queue panel
-    Route start{RouteKind::Home};
-    if (options_.route == "search") start = {RouteKind::Search};
-    else if (options_.route.rfind("search:", 0) == 0) start = {RouteKind::Search, options_.route.substr(7)};
-    else if (options_.route.rfind("artist:", 0) == 0) start = {RouteKind::Artist, options_.route.substr(7)};
-    else if (options_.route.rfind("album:", 0) == 0) start = {RouteKind::Album, options_.route.substr(6)};
-    else if (options_.route.rfind("playlist:", 0) == 0) start = {RouteKind::Playlist, options_.route.substr(9)};
-    else if (options_.route == "liked") start = {RouteKind::Liked};
-    else if (options_.route == "library") start = {RouteKind::Library};
-    else if (options_.route.rfind("library:", 0) == 0) start = {RouteKind::Library, options_.route.substr(8)};
-    else if (options_.route == "downloads") start = {RouteKind::Downloads};
-    else if (options_.route == "stats") start = {RouteKind::Stats};
-    else if (options_.route == "local") start = {RouteKind::LocalFiles};
-    else if (options_.route.rfind("local:", 0) == 0) start = {RouteKind::LocalFiles, options_.route.substr(6)};
-    else if (options_.route == "radio") start = {RouteKind::Radio};
-    else if (options_.route.rfind("radio:", 0) == 0) start = {RouteKind::Radio, options_.route.substr(6)};
-    else if (options_.route == "podcasts") start = {RouteKind::Podcasts};
-    else if (options_.route.rfind("podcasts:", 0) == 0) start = {RouteKind::Podcasts, options_.route.substr(9)};
-    else if (options_.route == "audiobooks") start = {RouteKind::Audiobooks};
-    else if (options_.route.rfind("audiobooks:", 0) == 0) start = {RouteKind::Audiobooks, options_.route.substr(11)};
-    else if (options_.route.rfind("smart:", 0) == 0) start = {RouteKind::SmartList, options_.route.substr(6)};
-    else if (options_.route == "releases") start = {RouteKind::NewReleases};
-    else if (options_.route.rfind("profile:", 0) == 0) start = {RouteKind::Profile, options_.route.substr(8)};
-    else if (options_.route == "settings") start = {RouteKind::Settings};
-    else if (options_.route.rfind("settings:", 0) == 0) start = {RouteKind::Settings, options_.route.substr(9)};
+    Route start = routeFromArg(options_.route);
     startRoute_ = start;
     router_->navigate(start, true);
     if (player_) player_->restoreSession();

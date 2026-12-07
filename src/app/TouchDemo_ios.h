@@ -8,9 +8,15 @@
 //   pan X1 Y1 X2 Y2      a finger moving from (X1, Y1) to (X2, Y2) over 300 ms, then lifting (a scroll, a fling)
 //   hold X Y             a 700 ms press without movement (the long press: context menu or song preview)
 //   tree NAME            logs every shown widget whose class name contains NAME with its window rect
+//   route SPEC           goes where --route SPEC would start ("search:<q>", "library", "settings", ...), or "nowplaying",
+//                        "queue" / "queue-off" (the app's callback)
+//   shot PATH            the window as a PNG (Window::renderToPng), logs "touch demo: shot PATH ok|failed"
 // Every step logs "touch demo: <step> at (x, y) -> <class of the widget under the point>".
+#include <functional>
+#include <string>
+
 namespace st::ui { class Window; }
 
 namespace st::app::touchdemo {
-void schedule(ui::Window& window);
+void schedule(ui::Window& window, std::function<void(const std::string&)> route);
 } // namespace st::app::touchdemo

@@ -2,6 +2,7 @@
 #include "app/TouchDemo_ios.h"
 
 #include "core/Log.h"
+#include "core/Utf.h"
 #include "ui/Anim.h"
 #include "ui/Widget.h"
 #include "ui/Window.h"
@@ -37,6 +38,7 @@ struct Step {
 
 struct State {
     ui::Window* window = nullptr;
+    std::function<void(const std::string&)> route;
     std::vector<Step> steps;
     size_t next = 0;
     // A pan in progress: from, to, the start time.
@@ -166,6 +168,24 @@ void perform(State& s, const std::string& text) {
         runNext(&s);
         return;
     }
+    if (verb == "route") {
+        std::string spec;
+        std::getline(in >> std::ws, spec);
+        std::printf("touch demo: route %s\n", spec.c_str());
+        std::fflush(stdout);
+        if (s.route) s.route(spec);
+        runNext(&s);
+        return;
+    }
+    if (verb == "shot") {
+        std::string path;
+        std::getline(in >> std::ws, path);
+        const bool ok = s.window->renderToPng(toWide(path));
+        std::printf("touch demo: shot %s %s\n", path.c_str(), ok ? "ok" : "failed");
+        std::fflush(stdout);
+        runNext(&s);
+        return;
+    }
     std::printf("touch demo: unknown step \"%s\"\n", text.c_str());
     std::fflush(stdout);
     runNext(&s);
@@ -193,11 +213,12 @@ void runNext(State* s) {
 
 } // namespace
 
-void schedule(ui::Window& window) {
+void schedule(ui::Window& window, std::function<void(const std::string&)> route) {
     const char* spec = std::getenv("SHADETUBE_TOUCH_DEMO");
     if (!spec || !*spec) return;
     auto* s = new State;   // lives as long as the app (the main window never closes on iOS)
     s->window = &window;
+    s->route = std::move(route);
     std::string all(spec), item;
     std::istringstream in(all);
     while (std::getline(in, item, ';')) {

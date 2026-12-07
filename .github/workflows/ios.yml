@@ -222,6 +222,9 @@ jobs:
           SIMCTL_CHILD_FONTCONFIG_FILE="$PWD/assets/ios/fonts.conf" tools/ios/sim.sh spawn             "$PWD/build/ios-iphonesimulator-debug/tests/ios/gfx/gfx_test" "$PWD/assets" "$PWD/out/screens" |
             tee out/logs/gfx_test.txt
           grep -q '^gfx: all passed' out/logs/gfx_test.txt
+      - name: iPad sizes (P9.2; mini / Air 11 / Pro 13, portrait and landscape, eight pages each)
+        if: always()
+        run: tools/ios/size-matrix.sh build/ios-iphonesimulator-debug/bin/Electra "$PWD/out/screens/sizes" out/logs
       - name: Dependencies (device)
         env:
           ST_IOS_LOGS: ${{ github.workspace }}/out/logs

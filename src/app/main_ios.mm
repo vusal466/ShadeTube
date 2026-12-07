@@ -60,11 +60,18 @@ namespace {
 
 namespace fs = std::filesystem;
 
+// Dev window box / orientation (devWindow() below).
+struct DevWindow {
+    float w = 0, h = 0;
+    std::string orientation;
+};
+
 // Process-lifetime state (never destroyed: the process ends with _exit or is killed by the system).
 struct Globals {
     st::app::LaunchOptions options;
     std::unique_ptr<st::ThreadPool> pool;
     std::unique_ptr<st::app::App> app;
+    DevWindow devWindow;
     bool testRun = false;   // a capture / a test profile: end the process on a failure instead of waiting for a person
 };
 
@@ -138,6 +145,24 @@ void applySandbox(const std::vector<std::string>& args) {
         setenv("SHADETUBE_DATA_DIR", dir.c_str(), 1);
         return;
     }
+}
+
+// Dev (docs/ipad/PLAN.md P9.2): --window-size WxH (points: the app in a box of that size, uikit::setDevHostSize) and
+// --orientation landscape|portrait (asks the scene to turn, so CI screenshots landscape iPads).
+DevWindow devWindow(const std::vector<std::string>& args) {
+    DevWindow d;
+    for (size_t i = 1; i + 1 < args.size(); ++i) {
+        if (args[i] == "--window-size") {
+            float w = 0, h = 0;
+            if (std::sscanf(args[i + 1].c_str(), "%fx%f", &w, &h) == 2 && w >= 320 && h >= 320) {
+                d.w = w;
+                d.h = h;
+            }
+        } else if (args[i] == "--orientation") {
+            d.orientation = args[i + 1];
+        }
+    }
+    return d;
 }
 
 // `simctl launch --console` relays the app's output asynchronously: a process that ends at once loses its last lines.
@@ -259,9 +284,22 @@ void startApp() {
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
 #pragma clang diagnostic pop
+    const DevWindow dev = globals().devWindow;
+    if (dev.w > 0) st::ui::uikit::setDevHostSize(dev.w, dev.h);
     STRootViewController* root = [[STRootViewController alloc] init];
     self.window.rootViewController = root;
     [self.window makeKeyAndVisible];
+    if (dev.orientation == "landscape" || dev.orientation == "portrait") {
+        const bool land = dev.orientation == "landscape";
+        UIWindowSceneGeometryPreferencesIOS* prefs = [[UIWindowSceneGeometryPreferencesIOS alloc]
+            initWithInterfaceOrientations:land ? UIInterfaceOrientationMaskLandscapeRight : UIInterfaceOrientationMaskPortrait];
+        [self.window.windowScene requestGeometryUpdate:prefs
+                                          errorHandler:^(NSError* error) {
+                                              ST_LOG_WARN("app", "dev: orientation not changed: {}",
+                                                          error.localizedDescription.UTF8String ?: "?");
+                                          }];
+        ST_LOG_INFO("app", "dev: asked for {} orientation", dev.orientation);
+    }
     [root loadViewIfNeeded];   // viewDidLoad: uikit::setHostView(root.view), where ui::Window's canvas views go
     try {
         startApp();
@@ -321,6 +359,7 @@ int main(int argc, char* argv[]) {
         st::crash::install();
         auto& g = globals();
         g.options = parseArgs(args);
+        g.devWindow = devWindow(args);
         const char* data = std::getenv("SHADETUBE_DATA_DIR");
         g.testRun = g.options.screenshotAfterMs > 0 || (data && *data);
         return UIApplicationMain(argc, argv, nil, NSStringFromClass([ElectraAppDelegate class]));

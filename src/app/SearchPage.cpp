@@ -769,7 +769,10 @@ public:
         if (lyricsCts_) lyricsCts_->cancel();   // its catalog lookups stop where they are
     }
 
-    void onShown() override { box_->focus(); }
+    // Touch mode: no focus on open (it would raise the on-screen keyboard over the results); a tap on the box focuses it.
+    void onShown() override {
+        if (!ui::touchMode()) box_->focus();
+    }
     bool focusSearch() override {
         if (auto* w = window()) w->focusByKeyboard(box_);
         box_->selectAll();

@@ -86,6 +86,7 @@ bool g_ctrl = false, g_shift = false, g_alt = false;
 unsigned g_buttons = 0;   // bit n: button n held (GTK's button numbers: 1 left, 2 middle, 3 right, 8 back, 9 forward)
 
 UIView* g_host = nil;             // uikit::setHostView
+CGSize g_devHostSize = CGSizeZero;   // uikit::setDevHostSize (dev)
 bool g_background = false;        // the app is in the background: every window is cloaked
 
 CADisplayLink* g_link = nil;      // the one frame link, created on first use
@@ -908,6 +909,8 @@ void Access::setKeyboardInset(Window& w, float bottomDip) { WindowGtkAccess::set
 
 void setHostView(UIView* host) { WindowGtkAccess::setHost(host); }
 
+void setDevHostSize(float widthPt, float heightPt) { g_devHostSize = CGSizeMake(widthPt, heightPt); }
+
 } // namespace uikit
 
 // ---- Window ----------------------------------------------------------------------------------------------------------
@@ -1573,18 +1576,28 @@ void Window::stopHoldTimer() {
 
 @end
 
-@implementation STRootViewController
+@implementation STRootViewController {
+    UIView* _devHost;   // setDevHostSize's box (dev), nil normally
+}
 
 - (void)loadView {
     UIView* v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1024, 768)];
     v.backgroundColor = st::ui::WindowGtkAccess::bgColor();
     v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    if (g_devHostSize.width > 0 && g_devHostSize.height > 0) {
+        v.backgroundColor = UIColor.blackColor;   // outside the box
+        _devHost = [[UIView alloc] initWithFrame:CGRectMake(0, 0, g_devHostSize.width, g_devHostSize.height)];
+        _devHost.clipsToBounds = YES;
+        _devHost.backgroundColor = st::ui::WindowGtkAccess::bgColor();
+        [v addSubview:_devHost];
+        ST_LOG_INFO("ui", "dev: the window is a {} x {} pt box", g_devHostSize.width, g_devHostSize.height);
+    }
     self.view = v;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    st::ui::uikit::setHostView(self.view);
+    st::ui::uikit::setHostView(_devHost ? _devHost : self.view);
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {

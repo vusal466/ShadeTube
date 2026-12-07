@@ -141,6 +141,9 @@ void notifySystemAppearanceChanged();             // (P) the interface style cha
 // The UIView every Window's canvas view is added to (frame = its bounds, flexible size). An app sets it once before the
 // first Window::show(): usually STRootViewController's view. Canvas views stack in the order the windows are shown.
 void setHostView(UIView* host);
+// Dev (--window-size WxH, docs/ipad/PLAN.md P9.2): the host view becomes a W x H point box at the root view's top-left
+// instead of filling it, so CI takes screenshots of smaller iPads on one simulator. Before the root view controller loads.
+void setDevHostSize(float widthPt, float heightPt);
 
 } // namespace st::ui::uikit
 
@@ -148,7 +151,7 @@ void setHostView(UIView* host);
 // (light content on dark themes), `prefersHomeIndicatorAutoHidden` while the active window is full screen (Window::
 // setFullscreen) and `-keyCommands` / `-stKeyCommand:` (K's list). Rotation: all orientations on iPad. (W)
 @interface STRootViewController : UIViewController
-// Calls uikit::setHostView(self.view) in -viewDidLoad.
+// Calls uikit::setHostView(self.view) in -viewDidLoad (or the dev box of setDevHostSize).
 - (void)stKeyCommand:(UIKeyCommand*)command;
 @end
 
