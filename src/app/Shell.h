@@ -353,6 +353,11 @@ private:
     bool sideCollapsed_ = false;
     bool sideDevOverride_ = false;   // SHADETUBE_SIDEBAR_W: this run's width, never saved
     ui::Anim railAnim_;           // 0 = expanded .. 1 = rail
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS (P9.2): the window is narrower than kAutoRailBelow (the sidebar is the rail whatever the saved choice), and
+    // narrower than kPanelOverlayBelow (the queue / friends / jam panel goes over the page instead of beside it).
+    bool narrow_ = false, panelsOverlay_ = false;
+#endif
     bool nowPlaying_ = false, queueOpen_ = false, friendsOpen_ = false, connectMode_ = false;
     bool jamOpen_ = false;
     bool npActive_ = false;   // Now Playing holds its resources (activate() ran, deactivate() not yet)

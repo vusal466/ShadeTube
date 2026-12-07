@@ -293,7 +293,7 @@ void startApp() {
         const bool land = dev.orientation == "landscape";
         UIWindowSceneGeometryPreferencesIOS* prefs = [[UIWindowSceneGeometryPreferencesIOS alloc]
             initWithInterfaceOrientations:land ? UIInterfaceOrientationMaskLandscapeRight : UIInterfaceOrientationMaskPortrait];
-        [self.window.windowScene requestGeometryUpdate:prefs
+        [self.window.windowScene requestGeometryUpdateWithPreferences:prefs
                                           errorHandler:^(NSError* error) {
                                               ST_LOG_WARN("app", "dev: orientation not changed: {}",
                                                           error.localizedDescription.UTF8String ?: "?");

@@ -1396,9 +1396,16 @@ void PlayerBar::layout() {
     place(expand_, 32, 6);
     if (mini_->visible()) place(mini_, 32, 12);
     place(knob_, 36, 12);
-    place(cast_, 32, 6);
+    bool compact = false;
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS portrait (P9.2): below 900 DIP the bar keeps queue, volume and Now Playing on the right; cast, lyrics, sleep
+    // and "Birlikte dinle" are in Now Playing (and the palette), so the transport and the seek row keep their room.
+    compact = r.w < 900;
+    for (Widget* w : std::initializer_list<Widget*>{cast_, lyrics_, sleep_}) w->setVisible(!compact);
+#endif
+    if (!compact) place(cast_, 32, 6);
     place(queue_, 32, 6);
-    place(lyrics_, 32, 6);
+    if (!compact) place(lyrics_, 32, 6);
     // The visualizer's button only where it costs the center column nothing it needs: shown while the column keeps its
     // 380 DIP with it (wide windows), hidden otherwise (the key, the palette and Now Playing's button still open it).
     const float cx = std::round(r.w * 0.5f);
@@ -1428,13 +1435,13 @@ void PlayerBar::layout() {
     {
         const float rest = 38.f + videoSleep + badgeRoom;   // viz, video, sleep, the badge (with their gaps)
         // With a song, the button only joins the badge (never in its place: it would go again as the badge appears).
-        const bool fits = !nowPlaying_ && (!qualityReserve_ || badgeRoom > 0) &&
+        const bool fits = !compact && !nowPlaying_ && (!qualityReserve_ || badgeRoom > 0) &&
                           std::min(cx - 230.f, rx - rest - 38 - 16 - cx) >= 190.f;
         viz_->setVisible(fits);
         if (fits) place(viz_, 32, 6);
     }
     if (video_->visible()) place(video_, 32, 6);
-    place(sleep_, 32, 10);
+    if (!compact) place(sleep_, 32, 10);
     // Center column: the transport row over the seek row (elapsed · wave · total), centered on the bar; 40 % of the
     // width (380..640 DIP) as far as the left info (at least ~140 DIP of text) and the right group (with the jam icon
     // that always follows, and the quality badge above) leave room.
@@ -1458,10 +1465,12 @@ void PlayerBar::layout() {
     {
         const float centerRight = colX + colW + 16;
         const float pillW = std::min(260.f, std::ceil(jamLabel_->naturalWidth()));
-        const bool pill = together::active() && rx - pillW - (speed_->visible() ? 52 : 0) >= centerRight;
+        const bool pill = !compact && together::active() && rx - pillW - (speed_->visible() ? 52 : 0) >= centerRight;
         jamLabel_->setVisible(pill);
-        jam_->setVisible(!pill);
-        if (pill) {
+        jam_->setVisible(!pill && !compact);
+        if (compact) {
+            // no jam button (Now Playing has it)
+        } else if (pill) {
             rx -= pillW;
             jamLabel_->setRect({rx, cy - 16, pillW, 32});
             rx -= 6;
@@ -2305,6 +2314,11 @@ constexpr float kSideMin = 200, kSideMax = 420, kSideDefault = metrics::sidebarW
 // keeps it from flickering at the line).
 constexpr float kCollapseBelow = 150, kExpandFrom = 160;
 constexpr float kPageMin = 400;   // the page keeps at least this much next to an expanded sidebar
+#if defined(ST_IOS) && ST_IOS
+// iPadOS (docs/ipad/PLAN.md P9.2): portrait iPads are 744..1032 DIP wide. Below these widths the sidebar is the rail and
+// the right-hand panels cover the page (a shadow on their left edge) instead of narrowing it.
+constexpr float kAutoRailBelow = 960, kPanelOverlayBelow = 1000;
+#endif
 } // namespace
 
 // 6 DIPs centered on the sidebar's hairline, above the sidebar and the page. Hover / drag light the hairline in the
@@ -2366,8 +2380,13 @@ float Shell::sidebarWidth() const { return sidebar_->rect().w; }
 void Shell::setSidebarCollapsed(bool on) {
     if (on == sideCollapsed_) return;
     sideCollapsed_ = on;
-    railAnim_.to(on ? 1.f : 0.f, ui::motion::medium, ui::Ease::Standard);
-    sidebar_->setCollapsed(on);
+#if defined(ST_IOS) && ST_IOS
+    const bool rail = on || narrow_;   // a narrow window keeps the rail; the choice applies once it is wide again
+#else
+    const bool rail = on;
+#endif
+    railAnim_.to(rail ? 1.f : 0.f, ui::motion::medium, ui::Ease::Standard);
+    sidebar_->setCollapsed(rail);
     saveSidebar();
     requestLayout();
     invalidate();
@@ -2497,7 +2516,14 @@ void Shell::paintSidePanel(Canvas& c, ui::Widget* panel, float t, bool leaving) 
     const float dx = leaving ? (1 - a) * 8 : (1 - a) * 16;
     c.pushOpacity(a);
     c.pushTransform(gfx::Matrix::Translation(dx, 0));
-    if (leaving) c.fillSurface(panel->rect());   // the page took its place: the panel covers it while it fades
+    bool cover = leaving;   // the page took its place: the panel covers it while it fades
+#if defined(ST_IOS) && ST_IOS
+    if (panelsOverlay_) {   // over the page (narrow iPad): opaque, with a shadow on the page
+        c.shadow(panel->rect(), 0, 24, 0, colors().shadowCard);
+        cover = true;
+    }
+#endif
+    if (cover) c.fillSurface(panel->rect());
     panel->paint(c);
     c.popTransform();
     c.popLayer();
@@ -2529,7 +2555,18 @@ void Shell::layout() {
     const bool jam = jamOpen_ && !nowPlaying_;
     const bool friends = friendsOpen_ && !nowPlaying_ && socialAvailable() && !jam;
     const bool queue = queueOpen_ && !nowPlaying_ && !friends && !jam;
-    const float q = queue || friends || jam ? metrics::queueW : 0;
+    float q = queue || friends || jam ? metrics::queueW : 0;
+#if defined(ST_IOS) && ST_IOS
+    // Narrow iPad windows (portrait, P9.2): the rail, and the side panel over the page. A rotation back restores both.
+    if (const bool narrow = r.w < kAutoRailBelow; narrow != narrow_) {
+        narrow_ = narrow;
+        const bool rail = sideCollapsed_ || narrow;
+        railAnim_.to(rail ? 1.f : 0.f, ui::motion::medium, ui::Ease::Standard);
+        sidebar_->setCollapsed(rail);
+    }
+    panelsOverlay_ = r.w < kPanelOverlayBelow;
+    if (panelsOverlay_) q = 0;   // the page keeps the whole width; the panel goes over its right side
+#endif
     // Sidebar: the chosen width (no wider than the page allows), or the rail; in between while it collapses / expands.
     sideMaxW_ = std::max(kSideMin, std::min(kSideMax, r.w - q - kPageMin));
     const float rail = railAnim_;
@@ -2619,6 +2656,12 @@ void Shell::paint(Canvas& c) {
              child.get() == friends_ || child.get() == jam_) &&
             t > 0.999f)
             continue;
+#if defined(ST_IOS) && ST_IOS
+        if (panelsOverlay_ && (child.get() == queue_ || child.get() == friends_ || child.get() == jam_)) {
+            c.shadow(child->rect(), 0, 24, 0, colors().shadowCard);   // over the page (narrow iPad): opaque, a shadow
+            c.fillSurface(child->rect());
+        }
+#endif
         child->paint(c);
     }
     // Closed and faded out: release the view's bitmaps, lyrics and layouts. Not keyed on visible(): layout() already

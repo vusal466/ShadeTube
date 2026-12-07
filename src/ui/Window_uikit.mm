@@ -1584,13 +1584,13 @@ void Window::stopHoldTimer() {
     UIView* v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1024, 768)];
     v.backgroundColor = st::ui::WindowGtkAccess::bgColor();
     v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    if (g_devHostSize.width > 0 && g_devHostSize.height > 0) {
+    if (st::ui::g_devHostSize.width > 0 && st::ui::g_devHostSize.height > 0) {
         v.backgroundColor = UIColor.blackColor;   // outside the box
-        _devHost = [[UIView alloc] initWithFrame:CGRectMake(0, 0, g_devHostSize.width, g_devHostSize.height)];
+        _devHost = [[UIView alloc] initWithFrame:CGRectMake(0, 0, st::ui::g_devHostSize.width, st::ui::g_devHostSize.height)];
         _devHost.clipsToBounds = YES;
         _devHost.backgroundColor = st::ui::WindowGtkAccess::bgColor();
         [v addSubview:_devHost];
-        ST_LOG_INFO("ui", "dev: the window is a {} x {} pt box", g_devHostSize.width, g_devHostSize.height);
+        ST_LOG_INFO("ui", "dev: the window is a {} x {} pt box", st::ui::g_devHostSize.width, st::ui::g_devHostSize.height);
     }
     self.view = v;
 }
