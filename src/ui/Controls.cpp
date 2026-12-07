@@ -611,7 +611,10 @@ void Toggle::paint(Canvas& c) {
 // ---------------------------------------------------------------------------------------------------
 // Slider
 
-Slider::Slider(Look look) : look_(look) { focusable = true; }
+Slider::Slider(Look look) : look_(look) {
+    focusable = true;
+    touchDrag = true;   // iPadOS: a finger on the slider drags it (does not scroll the page)
+}
 
 bool Slider::onKeyDown(const KeyEvent& e) {
     if (e.ctrl || e.alt || dragging_ || !enabled()) return false;

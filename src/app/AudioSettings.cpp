@@ -80,7 +80,10 @@ std::wstring dbText(float db) {
 // Backspace / 0 back to 0 dB. Disabled (dimmed, no input) while the equalizer is off.
 class EqualizerView : public ui::Widget {
 public:
-    EqualizerView() { focusable = true; }
+    EqualizerView() {
+        focusable = true;
+        touchDrag = true;   // iPadOS: a finger drags a band (does not scroll the settings)
+    }
     std::function<void()> onChange;   // after Settings (and the engine) took a new value
 
     float preferredHeight(float) override { return 252; }

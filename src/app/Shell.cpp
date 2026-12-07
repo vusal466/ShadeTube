@@ -2312,7 +2312,7 @@ constexpr float kPageMin = 400;   // the page keeps at least this much next to a
 // far from the pointer. Not a drop target: songs dragged across it just pass (the playlist rows end 8 DIPs before it).
 class SidebarEdge : public ui::Widget {
 public:
-    explicit SidebarEdge(Shell& shell) : shell_(shell) {}
+    explicit SidebarEdge(Shell& shell) : shell_(shell) { touchDrag = true; }   // iPadOS: a finger drags the edge
 
     void paint(Canvas& c) override {
         const float a = dragging_ ? 1.f : hover_.value() * 0.7f;

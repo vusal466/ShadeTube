@@ -303,7 +303,10 @@ private:
 // Hi-fi volume knob: 36 ring, 2x12 accent indicator, -135..+135 deg; drag vertically or scroll.
 class Knob : public Widget {
 public:
-    Knob() { focusable = true; }
+    Knob() {
+        focusable = true;
+        touchDrag = true;   // iPadOS: a finger turns the knob (does not scroll the page)
+    }
     std::function<void(float)> onChange;
     void setValue(float v);
     float value() const { return value_; }

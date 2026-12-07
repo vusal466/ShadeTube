@@ -202,7 +202,10 @@ private:
 
     class SvArea : public ui::Widget {
     public:
-        explicit SvArea(ColorPicker* p) : p_(p) { focusable = true; }
+        explicit SvArea(ColorPicker* p) : p_(p) {
+            focusable = true;
+            touchDrag = true;   // iPadOS: the finger picks (no scrolling)
+        }
         bool activatable() const override { return true; }
         LPCWSTR cursor() const override { return IDC_CROSS; }
         bool onMouseDown(const ui::MouseEvent& e) override {
@@ -257,7 +260,10 @@ private:
 
     class HueBar : public ui::Widget {
     public:
-        explicit HueBar(ColorPicker* p) : p_(p) { focusable = true; }
+        explicit HueBar(ColorPicker* p) : p_(p) {
+            focusable = true;
+            touchDrag = true;   // iPadOS: the finger picks (no scrolling)
+        }
         bool activatable() const override { return true; }
         LPCWSTR cursor() const override { return IDC_HAND; }
         ui::FocusShape focusShape() const override { return ui::FocusShape::Pill; }

@@ -1318,8 +1318,9 @@ void TrackTable::paintRow(Canvas& c, int i, const Rect& r, const Layout& cl) {
     auto actionInk = [&](Hit h) { return (hot && hoverHit_ == h ? col.fgPrimary : col.fgSecondary); };
     if (t.recommended && onAddRecommended) {
         c.icon("plus", slotIcon(cl.heart, r), hot && hoverHit_ == Hit::RecAdd ? acc.base : col.fgPrimary);
-        if (act > 0.001f && onHideRecommended && cl.queueW > 0)
-            c.icon("close", slotIcon(cl.queue, r, slide).inset(1), actionInk(Hit::RecHide).mulAlpha(act));
+        // Touch mode: the "×" stays (a recommendation has no menu entry that hides it).
+        if (const float hideA = ui::revealed(act); hideA > 0.001f && onHideRecommended && cl.queueW > 0)
+            c.icon("close", slotIcon(cl.queue, r, ui::touchMode() ? 0.f : slide).inset(1), actionInk(Hit::RecHide).mulAlpha(hideA));
     } else {
         const bool liked = ctx().library.isLiked(t.id);
         const bool popping = !popId_.empty() && popId_ == t.id && pop_.running();
@@ -1414,9 +1415,9 @@ TrackTable::Hit TrackTable::hitAt(int i, gfx::Point p) {
         // Touch mode shows the heart only on liked songs: an unliked row's hidden heart takes no taps (nor the queue).
         if (ctx().library.canLike(t.id) && (!ui::touchMode() || ctx().library.isLiked(t.id))) return Hit::Heart;
     }
-    if (cl.queueW > 0 && !ui::touchMode() && slotRect(cl.queue, rr).contains(p)) {
+    if (cl.queueW > 0 && slotRect(cl.queue, rr).contains(p)) {
         if (rec && onHideRecommended) return Hit::RecHide;
-        if (!rec && t.playable) return Hit::Queue;
+        if (!rec && t.playable && !ui::touchMode()) return Hit::Queue;
     }
     // The artists' text (it opens the first artist).
     const RowMetrics m = rowMetrics();

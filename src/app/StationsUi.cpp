@@ -25,6 +25,7 @@
 #include "ui/Popups.h"
 #include "ui/TextBox.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #include <algorithm>
 #include <climits>
@@ -717,9 +718,9 @@ public:
         paintArt(c, {r.x + 16, r.y + 16, 56, 56});
         // The pencil (hover / focus) and the playing bars.
         const Rect edit = editRect();
-        if (h > 0.01f) {
+        if (const float eh = ui::revealed(h); eh > 0.01f) {   // touch mode: always shown
             c.fillCircle({edit.cx(), edit.cy()}, 16, col.overlayHover.mulAlpha(editHot_ ? 1.f : 0.f));
-            c.icon("edit", {edit.cx() - 8, edit.cy() - 8, 16, 16}, (editHot_ ? col.fgPrimary : col.fgSecondary).mulAlpha(h));
+            c.icon("edit", {edit.cx() - 8, edit.cy() - 8, 16, 16}, (editHot_ ? col.fgPrimary : col.fgSecondary).mulAlpha(eh));
         }
         if (current) drawPlayingBars(c, this, {edit.x - 20, edit.cy() - 8, 16, 16}, acc.base);
         const float tw = r.w - 32;
