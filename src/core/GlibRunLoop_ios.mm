@@ -100,7 +100,23 @@ void startCycle(State& s) {
     s.wake.notify_one();
 }
 
-void observed(CFRunLoopObserverRef, CFRunLoopActivity, void* info) { startCycle(*static_cast<State*>(info)); }
+// BeforeWaiting. While the helper polls, the main thread may have run UIKit work that added GLib sources
+// (Dispatcher::post from a UIKit callback, a postDelayed sooner than the poll's timeout). GLib does not wake the context
+// for those: the main thread owns it, and GLib assumes its owner is not inside poll(). So the poll is ended here and the
+// next cycle prepares again with them (one extra pass per run loop wake; none while the loop sleeps).
+void observed(CFRunLoopObserverRef, CFRunLoopActivity, void* info) {
+    State& s = *static_cast<State*>(info);
+    bool polling;
+    {
+        std::lock_guard lock(s.mutex);
+        polling = s.phase == Phase::Polling;
+    }
+    if (polling) {
+        g_main_context_wakeup(s.context);
+        return;
+    }
+    startCycle(s);
+}
 
 // The run loop source, main thread: the helper's poll ended (or a kick: nothing to do).
 void performed(void* info) {

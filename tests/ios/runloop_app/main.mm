@@ -38,6 +38,7 @@ struct Result {
     bool mainPosted = false;
     bool nestedPosted = false;
     bool finalTimer = false;
+    bool uikitPost = false;   // a closure posted from a UIKit callback ran soon (GlibRunLoop_ios wakes its own poll)
     bool finished = false;
 } g;
 std::atomic<bool> g_wrongThread{false};   // set by the posting threads: isUiThread() was true off the main thread
@@ -55,6 +56,7 @@ void finish() {
     for (int n : g.next) ran += n;
     if (ran != kThreads * kPerThread) fail("only " + std::to_string(ran) + " of 10000 closures ran");
     if (!g.mainPosted || !g.nestedPosted) fail("a closure posted from the main thread did not run");
+    if (!g.uikitPost) fail("a closure posted from a UIKit callback did not run within 100 ms");
     if (g_wrongThread) fail("isUiThread() was true on another thread");
     if (g.cancelledRan) fail("a cancelled timer fired");
     if (g.timerOrder != std::vector<int>(std::begin(kExpectedTimers), std::end(kExpectedTimers))) {
@@ -73,7 +75,7 @@ void finish() {
 }
 
 void maybeFinish() {
-    if (g.doneThreads == kThreads && g.finalTimer) finish();
+    if (g.doneThreads == kThreads && g.finalTimer && g.uikitPost) finish();
 }
 
 void onClosure(int thread, int index) {
@@ -138,6 +140,19 @@ void startTest() {
     if (cancelled == 0) fail("postDelayed returned no id");
     Dispatcher::cancelDelayed(cancelled);
     postTimer(7, 450ms);   // the last one: the cancelled 150 ms timer would have fired long before
+
+    // From outside GLib: a UIKit (GCD main queue) callback, after every timer, while GLib's poll waits with no timeout.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 900 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        const auto posted = Clock::now();
+        Dispatcher::post([posted] {
+            const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - posted).count();
+            std::printf("runloop: a post from a UIKit callback ran after %lld ms\n", static_cast<long long>(waited));
+            if (waited <= 100) g.uikitPost = true;
+            else fail("a closure posted from a UIKit callback waited " + std::to_string(waited) + " ms");
+            g.uikitPost = true;   // reported either way; fail() decides
+            maybeFinish();
+        });
+    });
 
     for (int t = 0; t < kThreads; ++t) std::thread(poster, t).detach();
     std::printf("runloop: started\n");
