@@ -46,7 +46,9 @@ void check(bool ok, const std::string& what) {
     if (!ok) ++g_failures;
 }
 
-// One request per connection (tests/login/login_test_linux.cpp's server).
+// One request per connection (tests/login/login_test_linux.cpp's server), each connection on its own thread:
+// WebKit opens spare connections ahead of time and may send nothing on them for many seconds, and a server that
+// waited on one of those held every later request back (the sp_dc page arrived 20-30 s late on CI).
 struct FakeServer {
     int ls = -1;
     uint16_t port = 0;
@@ -68,6 +70,11 @@ struct FakeServer {
         for (;;) {
             const int s = accept(ls, nullptr, nullptr);
             if (s < 0) return;
+            std::thread([this, s] { serve(s); }).detach();
+        }
+    }
+    void serve(int s) {
+        {
             int one = 1;
             setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
             std::string req;
@@ -79,6 +86,12 @@ struct FakeServer {
             }
             const size_t sp = req.find(' ');
             const std::string path = sp == std::string::npos ? "" : req.substr(sp + 1, req.find(' ', sp + 1) - sp - 1);
+            if (path.empty()) {   // a spare connection closed unused
+                close(s);
+                return;
+            }
+            std::printf("login_app: server: %s\n", path.c_str());
+            std::fflush(stdout);
             std::string extra, body;
             if (path.rfind("/login", 0) == 0) {
                 ++logins;
