@@ -1568,12 +1568,13 @@ bool TrackTable::onMouseDown(const ui::MouseEvent& e) {
         break;
     default: break;
     }
-    bool tapPlays = false;   // touch mode: a tap on the row plays it (a double tap would play it twice)
+    bool tapPlays = false;   // touch mode: a tap on the row plays it
 #if defined(ST_IOS) && ST_IOS
     tapPlays = touchReplay_;
 #endif
     if (e.clicks == 2 || hit == Hit::Number || tapPlays) {
         const auto* cur = ctx().player->current();
+        if (tapPlays && hit != Hit::Number && cur && cur->id == t.id) return true;   // a second tap does not restart it
         if (hit == Hit::Number && cur && cur->id == t.id) ctx().player->togglePause();
         else if (onPlay && t.playable) onPlay(i);
         return true;

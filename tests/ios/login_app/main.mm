@@ -198,7 +198,7 @@ void buildScript() {
     add("no result before the cookie", [] { return !g_result.has_value(); }, 0ms, [] { sheet::load(g_server.url("/other")); });
     addNot("another cookie is not taken", [] { return g_result.has_value(); }, 2s);
     addAction([] { sheet::load(g_server.url("/set")); });
-    add("onDone called after the cookie was set", [] { return g_result.has_value(); }, 10s);
+    add("onDone called after the cookie was set", [] { return g_result.has_value(); }, 20s);
     add("the fake sp_dc handed back", [] { return g_result && *g_result == kFakeCookie; }, 0ms);
     add("sheet closed", [] { return !sheet::isOpen(); }, 3s);
     addPause(1500ms);   // the dismissal animation

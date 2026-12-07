@@ -119,6 +119,7 @@ static __weak STLoginSheet* g_current = nil;   // the sheet on screen (test hook
     std::string _result;
     BOOL _finished;
     STLoginSheet* _selfRef;   // keeps the sheet alive while it is presented
+    NSTimer* _poll;           // reads the jar every second while the sheet is up
 }
 
 - (instancetype)initWithSpec:(st::app::LoginSpec)spec done:(std::function<void(std::string)>)onDone {
@@ -166,6 +167,12 @@ static __weak STLoginSheet* g_current = nil;   // the sheet on screen (test hook
     (void)self.view;                               // the web view and the cookie observer exist from here on
     [_view loadRequest:[NSURLRequest requestWithURL:start]];
     [top presentViewController:_nav animated:YES completion:nil];
+    // WebKit's cookie observer can be late or miss a change (a cookie stored just after the page finished, a busy
+    // device): the jar is also read once a second until the sign-in ends.
+    __weak STLoginSheet* weakSelf = self;
+    _poll = [NSTimer scheduledTimerWithTimeInterval:1.0
+                                            repeats:YES
+                                              block:^(NSTimer*) { [weakSelf checkCookies]; }];
     ST_LOG_INFO(_spec.logTag, "login: sign-in sheet shown");
     return YES;
 }
@@ -198,6 +205,8 @@ static __weak STLoginSheet* g_current = nil;   // the sheet on screen (test hook
     TRACE("finish (dismiss %d, result %s)", dismiss ? 1 : 0, _result.empty() ? "empty" : "set");
     // Leave the WebKit callback first (LoginWindow_mac.mm does the same).
     dispatch_async(dispatch_get_main_queue(), ^{
+        [self->_poll invalidate];
+        self->_poll = nil;
         [self->_cookies removeObserver:self];
         self->_view.navigationDelegate = nil;
         self->_view.UIDelegate = nil;
