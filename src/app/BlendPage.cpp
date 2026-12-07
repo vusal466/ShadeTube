@@ -15,6 +15,7 @@
 #include "player/Player.h"
 #include "ui/Popups.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #include <algorithm>
 #include <cmath>
@@ -188,7 +189,7 @@ public:
             drawCover(c, *b_, art, gfx::radii().art);
             ui::card::paintEdge(c, art, h);
             if (canPlay())
-                ui::card::paintPlay(c, playRect(), {h, playHotA_.value(), playPressA_.value()}, accent().base, accent().hover,
+                ui::card::paintPlay(c, playRect(), {ui::revealed(h), playHotA_.value(), playPressA_.value()}, accent().base, accent().hover,
                                     accent().onAccent);
         }
         c.popTransform();

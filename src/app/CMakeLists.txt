@@ -277,7 +277,7 @@ elseif(ST_IOS)
         message(FATAL_ERROR "The iOS app needs st_video (ST_IOS_video ON): video mode is part of it")
     endif()
     set_target_properties(ShadeTube PROPERTIES SOURCES "${_st_app_sources}")
-    set(_st_ios_objcxx main_ios.mm AppLifecycle_ios.mm LoginWindow_ios.mm NetworkWatch_ios.mm Smtc_ios.mm SystemOpen_ios.mm AudioFocus_ios.mm)
+    set(_st_ios_objcxx main_ios.mm AppLifecycle_ios.mm LoginWindow_ios.mm NetworkWatch_ios.mm Smtc_ios.mm SystemOpen_ios.mm AudioFocus_ios.mm TouchDemo_ios.mm)
     target_sources(ShadeTube PRIVATE
         ${_st_ios_objcxx}
         Instance.h Instance_ios.cpp             # always the only instance; the scene delegate forwards links / commands

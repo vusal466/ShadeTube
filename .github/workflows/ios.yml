@@ -166,6 +166,31 @@ jobs:
           grep -E 'electra: output|audio session|now playing|audiofocus' out/logs/app-playing.txt out/logs/app-playing-logs/* 2>/dev/null | head -20 || true
           test "$status" -eq 0
           sh tools/ios/check-playback.sh out/logs/app-playing.txt
+      - name: App touch mode (YouTube Music search, scripted finger taps; a tap on a song row plays it)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens out/logs
+          SEED="$RUNNER_TEMP/electra-touch"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          # The simulator's own screenshot of the results in touch mode, just before the tap.
+          ( for i in $(seq 1 240); do
+              if grep -q 'touch demo: tree' build/ios-run-app/console.txt 2>/dev/null; then
+                xcrun simctl io booted screenshot out/screens/app-touch-results.png >/dev/null 2>&1; break
+              fi
+              sleep 0.5
+            done ) &
+          sleep 1
+          status=0
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED"           SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="16000:tree TrackTable;3000:tapw TrackTable 30;6000:pan 516 1100 516 600;3000:tree TrackTable"             tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route "search:Rick Astley"             --screenshot 34000 "$PWD/out/screens/app-touch-played.png" 2>&1 | tee out/logs/app-touch.txt || status=$?
+          wait || true
+          mkdir -p out/logs/app-touch-logs
+          cp -R "$SEED"/logs/. out/logs/app-touch-logs/ 2>/dev/null || true
+          grep -h 'touch demo\|now playing' out/logs/app-touch.txt out/logs/app-touch-logs/* 2>/dev/null | head -30 || true
+          test "$status" -eq 0
+          grep -q 'touch demo: tap .*TrackTable' out/logs/app-touch.txt
+          grep -qh 'now playing: ' out/logs/app-touch.txt out/logs/app-touch-logs/*
       - name: Audio output test (null backend and Core Audio; run inside the simulator)
         if: always()
         run: |

@@ -37,6 +37,7 @@
 #include "gfx/Theme.h"
 #include "ui/Popups.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1877,8 +1878,8 @@ bool QueuePanel::onMouseDown(const ui::MouseEvent& e) {
         return false;
     }
     if (e.button != ui::MouseButton::Left) return false;
-    // The hovered row's "×": out of the queue at once.
-    if (i != p->currentOrderIndex()) {
+    // The hovered row's "×": out of the queue at once. Touch mode has no hover to show it: a long press's menu removes.
+    if (i != p->currentOrderIndex() && !ui::touchMode()) {
         const Rect rr = rowRect(i);
         if (removeRect(rr).contains({e.pos.x - rect().x, e.pos.y - rect().y})) {
             p->removeAt(i);

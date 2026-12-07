@@ -366,6 +366,12 @@ private:
     std::string recommendKey_;
     int pressRow_ = -1;
     gfx::Point pressPos_{};          // window DIPs of the press (drag threshold)
+#if defined(ST_IOS) && ST_IOS
+    // Touch mode (ui::touchMode): a finger's press waits for its release; the release replays it as a click.
+    int touchRow_ = -1;
+    gfx::Point touchPos_{};
+    bool touchReplay_ = false;
+#endif
     bool dragging_ = false;          // rows are being dragged (app/DragDrop)
     int collapseOnUp_ = -1;          // tracks_ index: a plain click on a selected row selects only it on release
                                      // (a press there may start dragging the whole selection instead)

@@ -29,6 +29,7 @@
 #include "spotify/SpotifyApi.h"
 #include "ui/Popups.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 #include "ytmusic/YtMusic.h"
 
 #include <nlohmann/json.hpp>
@@ -965,7 +966,7 @@ public:
             ui::card::paintBack(c, art, h * shown);
             drawCover(c, list_, art, gfx::radii().art);
             ui::card::paintEdge(c, art, h);
-            ui::card::paintPlay(c, playRect(), {h, playHotA_.value(), playPressA_.value()}, accent().base,
+            ui::card::paintPlay(c, playRect(), {ui::revealed(h), playHotA_.value(), playPressA_.value()}, accent().base,
                                 accent().hover, accent().onAccent);
         }
         c.popTransform();

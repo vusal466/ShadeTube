@@ -11,6 +11,7 @@
 #include "gfx/Theme.h"
 #include "ui/Layout.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #include <algorithm>
 #include <cmath>
@@ -254,7 +255,7 @@ void LibraryView::paintCard(Canvas& c, int d, const Rect& r) {
             c.fillRounded(art, gfx::radii().art, acc.tint12);
             c.strokeRounded(art, gfx::radii().art, acc.base);
         }
-        if (cl.playable) paintPlay(c, d, cl, playRect(d), h, 16);
+        if (cl.playable) paintPlay(c, d, cl, playRect(d), ui::revealed(hoverOf(d)) * here, 16);
     }
     c.popTransform();
     auto& tx = text(d);

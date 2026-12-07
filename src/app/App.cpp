@@ -39,6 +39,7 @@
 #include "app/SmartShuffle.h"
 #include "app/Smtc.h"
 #if defined(ST_IOS) && ST_IOS
+#include "app/TouchDemo_ios.h"
 #include "audio/AudioSession_ios.h"
 #endif
 #if defined(__APPLE__) && !(defined(ST_IOS) && ST_IOS)
@@ -381,6 +382,7 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
         if (shell_) shell_->requestLayout();
         window_->invalidate();
     };
+    touchdemo::schedule(*window_);   // SHADETUBE_TOUCH_DEMO (dev)
 #endif
     window_->onCtrlWheel = [](float delta) { return display::onCtrlWheel(delta); };   // zoom
     display::scheduleKeysDemo();   // SHADETUBE_KEYS_DEMO (dev)

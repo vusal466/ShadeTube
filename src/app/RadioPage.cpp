@@ -22,6 +22,7 @@
 #include "ui/Popups.h"
 #include "ui/TextBox.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -272,7 +273,7 @@ public:
 
         const Rect heart = heartRect();
         const bool fav = radio::store().isFavorite(station_.uuid);
-        paintStationHeart(c, pop_, heart, fav, heartHot_, h);
+        paintStationHeart(c, pop_, heart, fav, heartHot_, ui::revealed(h));   // touch mode: always shown
         float right = heart.x - 8;
         if (const float bw = paintBadge(c, badge_, right, r.cy()); bw > 0) right -= bw + 12;
         if (current) {
@@ -444,7 +445,7 @@ public:
 
         const Rect heart = heartRect();
         const bool fav = radio::store().isFavorite(station_.uuid);
-        paintStationHeart(c, pop_, heart, fav, heartHot_, h);
+        paintStationHeart(c, pop_, heart, fav, heartHot_, ui::revealed(h));   // touch mode: always shown
         if (current) paintEqualizer(c, this, {heart.x - 20, heart.cy() - 8, 16, 16});
 
         const float tw = r.w - 32;

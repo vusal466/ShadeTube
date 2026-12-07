@@ -8,6 +8,7 @@
 #include "gfx/ImageCache.h"
 #include "gfx/Theme.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #include <algorithm>
 #include <cmath>
@@ -423,9 +424,9 @@ public:
             c.icon("equalizer", pb.center(16, 16), acc.base);
             textRight = pb.x - 6;
         } else if (item_.play) {
-            if (h > 0.01f) {
-                c.fillCircle({pb.cx(), pb.cy()}, pb.w * 0.5f, (playHot_ ? acc.hover : acc.base).mulAlpha(h));
-                c.icon("play", pb.center(12, 12).offset(1, 0), acc.onAccent.mulAlpha(h));
+            if (const float ph = ui::revealed(h); ph > 0.01f) {
+                c.fillCircle({pb.cx(), pb.cy()}, pb.w * 0.5f, (playHot_ ? acc.hover : acc.base).mulAlpha(ph));
+                c.icon("play", pb.center(12, 12).offset(1, 0), acc.onAccent.mulAlpha(ph));
             }
             textRight = pb.x - 6;
         }

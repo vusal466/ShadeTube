@@ -28,6 +28,7 @@
 #include "ui/Popups.h"
 #include "ui/TextBox.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 #include "ytmusic/YtMusic.h"
 
 #include <YoutubeExplode/Common/Cancellation.hpp>
@@ -317,7 +318,7 @@ public:
         const float sw = r.right() - pad - 48 - 12 - sx;
         if (!sub_.empty() && sw > 24) c.text(sub_, {sx, y, sw, 20}, col.fgSecondary, gfx::VAlign::Center);
         if (e_.play)
-            ui::card::paintPlay(c, playRect(), {h, playHot_.value(), playPress_.value()}, accent().base, accent().hover,
+            ui::card::paintPlay(c, playRect(), {ui::revealed(h), playHot_.value(), playPress_.value()}, accent().base, accent().hover,
                                 accent().onAccent);
         c.popTransform();
     }

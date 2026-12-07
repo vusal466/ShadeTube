@@ -1,0 +1,16 @@
+#pragma once
+// Dev, iPadOS only (docs/ipad/PLAN.md P9): SHADETUBE_TOUCH_DEMO="<ms>:<step>;<ms>:<step>;…" plays scripted touches on
+// the main window through uikit::TouchController::inject, the same path a finger takes (so touch mode, taps, scrolling
+// and long presses run as on the device). Each step waits <ms> after the previous one. Steps (window DIPs):
+//   tap X Y              a tap
+//   tapw NAME [DY]       a tap in the visible part of the first shown widget whose class name contains NAME: its
+//                        centre, or DY DIP below its visible top when DY is given
+//   pan X1 Y1 X2 Y2      a finger moving from (X1, Y1) to (X2, Y2) over 300 ms, then lifting (a scroll, a fling)
+//   hold X Y             a 700 ms press without movement (the long press: context menu or song preview)
+//   tree NAME            logs every shown widget whose class name contains NAME with its window rect
+// Every step logs "touch demo: <step> at (x, y) -> <class of the widget under the point>".
+namespace st::ui { class Window; }
+
+namespace st::app::touchdemo {
+void schedule(ui::Window& window);
+} // namespace st::app::touchdemo

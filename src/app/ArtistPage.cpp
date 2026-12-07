@@ -26,6 +26,7 @@
 #include "gfx/Theme.h"
 #include "ui/Popups.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -381,7 +382,7 @@ public:
         if (!note_.empty() && y < art.bottom() - 8)
             c.text(note_, {tx, y, std::max(0.f, playLeft - tx), art.bottom() - y}, col.fgTertiary);
         if (f_.play)
-            ui::card::paintPlay(c, playRect(), {h, playHot_.value(), playPress_.value(), false, 14}, accent().base, accent().hover,
+            ui::card::paintPlay(c, playRect(), {ui::revealed(h), playHot_.value(), playPress_.value(), false, 14}, accent().base, accent().hover,
                                 accent().onAccent);
         c.popTransform();
     }

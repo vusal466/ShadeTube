@@ -25,6 +25,7 @@
 #include "ui/Popups.h"
 #include "ui/TextBox.h"
 #include "ui/Window.h"
+#include "ui/TouchMode.h"
 
 #include <algorithm>
 #include <cmath>
@@ -336,7 +337,7 @@ void MediaCard::paint(Canvas& c) {
             c.text(badge_, pill.inset(6, 0), accent().onAccent, gfx::VAlign::Center);
         }
         if (onPlay)
-            ui::card::paintPlay(c, playRect(), {h, playHotA_.value(), playPressA_.value()}, accent().base, accent().hover,
+            ui::card::paintPlay(c, playRect(), {ui::revealed(h), playHotA_.value(), playPressA_.value()}, accent().base, accent().hover,
                                 accent().onAccent);
     }
     c.popTransform();
@@ -1333,7 +1334,9 @@ void TrackTable::paintRow(Canvas& c, int i, const Rect& r, const Layout& cl) {
             c.icon("queue", slotIcon(cl.queue, r, slide), actionInk(Hit::Queue).mulAlpha(act));
     }
     c.text(tx.dur, {cl.dur, r.y, cl.durW, r.h}, col.fgSecondary.mulAlpha(alpha), gfx::VAlign::Center);
-    if (act > 0.001f) c.icon("more", slotIcon(cl.more, r, slide), actionInk(Hit::More).mulAlpha(act));
+    // Touch mode: "more" on every row (no hover reveals it; a long press opens the same menu).
+    if (const float moreA = ui::revealed(act); moreA > 0.001f)
+        c.icon("more", slotIcon(cl.more, r, ui::touchMode() ? 0.f : slide), actionInk(Hit::More).mulAlpha(moreA));
 }
 
 void TrackTable::paint(Canvas& c) {
@@ -1408,9 +1411,10 @@ TrackTable::Hit TrackTable::hitAt(int i, gfx::Point p) {
     if (slotRect(cl.more, rr).contains(p)) return Hit::More;
     if (slotRect(cl.heart, rr).contains(p)) {
         if (rec) return Hit::RecAdd;
-        if (ctx().library.canLike(t.id)) return Hit::Heart;
+        // Touch mode shows the heart only on liked songs: an unliked row's hidden heart takes no taps (nor the queue).
+        if (ctx().library.canLike(t.id) && (!ui::touchMode() || ctx().library.isLiked(t.id))) return Hit::Heart;
     }
-    if (cl.queueW > 0 && slotRect(cl.queue, rr).contains(p)) {
+    if (cl.queueW > 0 && !ui::touchMode() && slotRect(cl.queue, rr).contains(p)) {
         if (rec && onHideRecommended) return Hit::RecHide;
         if (!rec && t.playable) return Hit::Queue;
     }
@@ -1500,6 +1504,15 @@ bool TrackTable::onMouseDown(const ui::MouseEvent& e) {
         return false;
     }
     if (e.button != ui::MouseButton::Left) return false;
+#if defined(ST_IOS) && ST_IOS
+    // Touch mode: the press acts on the tap's release (onMouseUp replays it); a press that becomes a scroll is cancelled
+    // before it likes, queues or selects anything. Ctrl / Shift (a keyboard on the iPad) keep the desktop press.
+    if (ui::touchMode() && !touchReplay_ && !e.ctrl && !e.shift) {
+        touchRow_ = i;
+        touchPos_ = e.pos;
+        return true;
+    }
+#endif
     switch (hit) {
     case Hit::RecAdd: {
         const auto add = onAddRecommended;   // the page may rebuild the table
@@ -1554,7 +1567,11 @@ bool TrackTable::onMouseDown(const ui::MouseEvent& e) {
         break;
     default: break;
     }
-    if (e.clicks == 2 || hit == Hit::Number) {
+    bool tapPlays = false;   // touch mode: a tap on the row plays it (a double tap would play it twice)
+#if defined(ST_IOS) && ST_IOS
+    tapPlays = touchReplay_;
+#endif
+    if (e.clicks == 2 || hit == Hit::Number || tapPlays) {
         const auto* cur = ctx().player->current();
         if (hit == Hit::Number && cur && cur->id == t.id) ctx().player->togglePause();
         else if (onPlay && t.playable) onPlay(i);
@@ -1584,6 +1601,22 @@ bool TrackTable::onMouseDown(const ui::MouseEvent& e) {
 }
 
 void TrackTable::onMouseUp(const ui::MouseEvent& e) {
+#if defined(ST_IOS) && ST_IOS
+    if (touchRow_ >= 0) {   // the release of a touch-mode press: a tap on the same row replays the press as a click
+        const int row = touchRow_;
+        touchRow_ = -1;
+        if (!dragging_ && rowAt(e.pos.y) == row && std::hypot(e.pos.x - touchPos_.x, e.pos.y - touchPos_.y) <= 12.f) {
+            ui::MouseEvent tap = e;
+            tap.clicks = 1;
+            pressRow_ = -1;
+            collapseOnUp_ = -1;
+            touchReplay_ = true;
+            onMouseDown(tap);   // page changes are deferred (as for a click), so this table outlives the call
+            touchReplay_ = false;
+            return;
+        }
+    }
+#endif
     if (dragging_) {
         dragging_ = false;
         dragdrop::finish(e.windowPos);

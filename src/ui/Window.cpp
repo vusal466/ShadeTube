@@ -13,6 +13,7 @@
 #include "ui/Anim.h"
 #include "ui/Layout.h"
 #include "ui/Micro.h"
+#include "ui/TouchMode.h"
 
 #include <algorithm>
 #include <cmath>
@@ -466,10 +467,10 @@ void Window::updateHover(Widget* hit) {
         }
     }
     hover_ = hit;
-    // Tooltip: restart the delay for the new widget.
+    // Tooltip: restart the delay for the new widget (none in touch mode: a finger's hover is only its press).
     tipText_.clear();
     tipWidget_ = nullptr;
-    for (Widget* w = hit; w; w = w->parent_) {
+    for (Widget* w = touchMode() ? nullptr : hit; w; w = w->parent_) {
         if (!w->tooltip().empty()) {
             tipWidget_ = w;
             tipHoverStart_ = frame::realNow();
