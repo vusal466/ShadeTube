@@ -6434,6 +6434,23 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   Dev: with `--play "Artist - Title"` the app prints `electra: output <Hz>, <ch>, buffer <ms>, route <ports>` once and
   `electra: playback <status> <pos>/<dur> ms` every second (CI: `tools/ios/check-playback.sh`). `tests/ios/audio_out` feeds the
   output for 3 s + 2 s with the null backend and with Core Audio and checks the device takes audio at real time.
+- **Sign-in on iOS** (P8; `app/LoginWindow_ios.{h,mm}`): `LoginWindow::open` presents a `WKWebView` in a
+  `UINavigationController` as a form sheet (540×760, Cancel button; a swipe down counts as cancel) over the top view
+  controller. The web view uses a non-persistent `WKWebsiteDataStore`, so each sign-in starts clean and nothing stays on the
+  device after the sheet closes. A `WKHTTPCookieStoreObserver` reads the jar on every change; only cookies that would be sent to
+  the spec's cookie URL (domain, path, `Secure`) go to the shared `loginCookies(spec, jar)` from `LoginWindow.h`, which decides
+  when the sign-in is done (Spotify `sp_dc`, YouTube the whole jar with `SAPISID` / `SID`). The result is handed to the GLib
+  side with `Dispatcher::post` after the dismiss animation; cancel gives "". The Spotify overload goes through the spec one;
+  `SHADETUBE_LOGIN_URL` / `SHADETUBE_LOGIN_COOKIE_URL` override the Spotify URLs (tests). The proxy is not applied to the
+  web view yet. ConnectScreen on iOS: the tag reads "NATIVE · UIKIT · CAIRO" and step 1 warns that the Google / Apple /
+  Facebook buttons may not work inside the sheet (they open pop-ups or other apps); e-mail and password do.
+  `tests/ios/login_app` is a UIApplication with a fake HTTP server on 127.0.0.1 (`/login`, `/other`, `/set`, `/yt`, `/yt2`) that
+  drives the sheet: start page shown, a cookie for another host ignored, a fake `sp_dc` caught, cancel gives "", the YouTube
+  jar. GLib run loop fix (`core/GlibRunLoop_ios.mm`): GLib does not wake its own context when the owner thread adds a source,
+  so a `Dispatcher::post` from a UIKit callback waited until the helper thread's poll returned for another reason (up to the
+  next GLib timer, 250 ms in the app; forever in login_app). The run loop's BeforeWaiting observer now calls
+  `g_main_context_wakeup` while a poll is in flight; `tests/ios/runloop_app` checks a post from `dispatch_after` runs within
+  100 ms.
 
 ## 4. Coding conventions
 
