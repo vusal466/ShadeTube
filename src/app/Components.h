@@ -298,6 +298,9 @@ public:
     void onMouseUp(const ui::MouseEvent& e) override;
     void onMouseMove(const ui::MouseEvent& e) override;
     void onMouseLeave() override;
+#if defined(ST_IOS) && ST_IOS
+    bool onTouchHold(gfx::Point windowPos) override;   // a held row: a drag of its songs, or its menu on the lift
+#endif
     // Keyboard (focused: owns its keys like before): Up/Down/PageUp/PageDown/Home/End move the selection cursor
     // (Shift extends it), Enter plays it, menu key / Shift+F10 opens the track menu, Ctrl+A selects all, Escape clears a
     // selection of several rows.
@@ -371,6 +374,7 @@ private:
     int touchRow_ = -1;
     gfx::Point touchPos_{};
     bool touchReplay_ = false;
+    bool touchHeld_ = false;         // a long press kept the row (onTouchHold): the lift opens its menu unless it dragged
 #endif
     bool dragging_ = false;          // rows are being dragged (app/DragDrop)
     int collapseOnUp_ = -1;          // tracks_ index: a plain click on a selected row selects only it on release

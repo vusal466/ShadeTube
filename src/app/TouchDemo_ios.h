@@ -5,8 +5,15 @@
 //   tap X Y              a tap
 //   tapw NAME [DY]       a tap in the visible part of the first shown widget whose class name contains NAME: its
 //                        centre, or DY DIP below its visible top when DY is given
+//   holdw NAME [DY]      the same place as tapw, held for 700 ms (hold)
 //   pan X1 Y1 X2 Y2      a finger moving from (X1, Y1) to (X2, Y2) over 300 ms, then lifting (a scroll, a fling)
 //   hold X Y             a 700 ms press without movement (the long press: context menu or song preview)
+//   drag X1 Y1 X2 Y2     a long press at (X1, Y1) (700 ms), then a 600 ms move to (X2, Y2) and the lift (P9.3: songs
+//                        dragged to the queue / a playlist, a queue row moved)
+//   dragw FROM DY TO     a drag from the first shown widget named like FROM (its middle, DY below its top) to the middle
+//                        of the last shown widget named like TO
+//   dropwav X Y          writes a 3 s tone "Electra drop test.wav" and drops it at (X, Y) as a file from another app
+//                        would be (uikit::dropFiles)
 //   tree NAME            logs every shown widget whose class name contains NAME with its window rect
 //   route SPEC           goes where --route SPEC would start ("search:<q>", "library", "settings", ...), or "nowplaying",
 //                        "queue" / "queue-off" (the app's callback)

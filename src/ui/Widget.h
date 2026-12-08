@@ -117,6 +117,16 @@ public:
     // that reorders): the move drags it instead of scrolling the content under it. Other widgets that took the press
     // are released without a click when a pan starts, and the pan scrolls. Ignored on the desktop.
     bool touchDrag = false;
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS: a finger rested on this widget's press for the long-press time (uikit::TouchController). Return true to keep
+    // the press: the finger's moves then reach onMouseMove as a mouse drag's would (songs dragged out of a table, a queue
+    // row that reorders) and its lift reaches onMouseUp, where a lift that dragged nothing opens the row's menu. false
+    // (the default): the long press is a right click, the context menu at once. `windowPos`: the finger, window DIPs.
+    virtual bool onTouchHold(Point windowPos) {
+        (void)windowPos;
+        return false;
+    }
+#endif
     bool isMaximizeButton = false;     // Windows 11 snap layouts
 
     virtual void onMouseEnter() {}

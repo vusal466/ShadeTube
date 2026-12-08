@@ -5,7 +5,9 @@
 //                         either keeps dragging (the pressed widget or an ancestor has Widget::touchDrag) or cancels the
 //                         press and scrolls (Access::wheel(directPixels = true), content follows the finger 1:1), with a
 //                         UIScrollView-like fling when the finger lifts (tick()).
-//   long press (0.45 s)   the window's own press and hold (song preview) when it took the gesture; else a right click.
+//   long press (0.45 s)   the window's own press and hold (song preview) when it took the gesture; else the pressed widget
+//                         (or an ancestor) may keep it (Widget::onTouchHold: a song row, a queue row): the moves that
+//                         follow are a mouse drag and the lift a release, a light haptic marks it; else a right click.
 //   two-finger tap        a right click at the centroid. Pinch and two-finger pans are ignored.
 //   indirect pointer      a mouse / trackpad click (UITouch.type): Left / Right by UIEvent.buttonMask, never pans; hover
 //                         (UIHoverGestureRecognizer) and trackpad / wheel scrolling (UIPanGestureRecognizer in scroll mode).
@@ -96,6 +98,7 @@ enum class Mode {
     Dragging,   // the pressed widget (or an ancestor) has touchDrag: moves go on as pointer moves
     Panning,    // scrolling: the press is cancelled, the finger moves content
     Hold,       // the window's own press and hold took the gesture (song preview): moves and the lift go on as usual
+    Held,       // a widget kept the long press (Widget::onTouchHold): moves and the lift go on as a mouse drag's
     Two,        // two fingers down, no movement yet: a two-finger tap if both lift quickly
     Done,       // the gesture is over (long press fired, two-finger tap sent, cancelled): swallow until all fingers are up
 };
@@ -206,6 +209,14 @@ struct Impl {
             return;
         }
         const Point p = fingers[0].cur;
+        for (Widget* t = Access::captureWidget(win); t; t = t->parent()) {
+            if (!t->onTouchHold(p)) continue;
+            mode = Mode::Held;
+            UIImpactFeedbackGenerator* haptic = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+            [haptic impactOccurred];
+            Access::requestFrame(win);
+            return;
+        }
         if (Access::hasCapture(win)) Access::cancelPress(win);   // a release outside, no click
         sys::setButtons(0);
         mode = Mode::Done;
@@ -255,7 +266,7 @@ struct Impl {
             }
             mode = Mode::Done;
         }
-        // Dragging / Panning / Hold: the extra finger is tracked (to know when all are up) but does nothing.
+        // Dragging / Panning / Hold / Held: the extra finger is tracked (to know when all are up) but does nothing.
     }
 
     bool hasTouchDrag() {
@@ -290,6 +301,7 @@ struct Impl {
         }
         case Mode::Dragging:
         case Mode::Hold:
+        case Mode::Held:
             if (primary) Access::pointerMove(win, p, mods.keys);
             break;
         case Mode::Panning:
@@ -342,6 +354,7 @@ struct Impl {
             break;
         case Mode::Dragging:
         case Mode::Hold:
+        case Mode::Held:
             if (!primary) break;
             if (cancelled) {
                 Access::cancelPress(win);

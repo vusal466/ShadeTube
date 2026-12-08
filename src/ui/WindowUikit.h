@@ -6,6 +6,7 @@
 //   Touch_uikit.mm         (T) uikit::TouchController: touches, pan scrolling + fling, long press, hover, trackpad wheel
 //   Keyboard_uikit.mm      (K) uikit::KeyboardController: hardware keys, UIKeyCommands, UITextInput, keyboard frame
 //   Platform_uikit.mm      (P) ui::sys, uikit::sys state; Clipboard_uikit.mm, FileDialog_uikit.mm, NativeMenu_uikit.mm
+//   Drop_uikit.mm          (D) files dropped from other apps (UIDropInteraction)
 //
 // The pieces never reach into each other's classes: only what is declared here. Window.h's private state is reached only
 // by Access (a wrapper over WindowGtkAccess, Window_uikit.mm). Everything runs on the main thread.
@@ -17,6 +18,8 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 namespace st::ui::uikit {
 
@@ -120,6 +123,16 @@ public:
     // Dev: simulated hardware key (Window::simulateKey equivalent for the test script).
     void injectKey(const KeyEvent& e);
 };
+
+// ---- D: files dropped from other apps (Drop_uikit.mm; PLAN.md P9.3) -----------------------------------------------------
+// A UIDropInteraction on each window's canvas view (W installs it). Audio files, folders and playlist files dragged from
+// Files, Slide Over or another app: while the drag hovers, Window::onFilesDragOver gets placeholder paths named after the
+// items (UIKit hands over the files themselves only on the drop), and the drop proposes a copy. On the drop each item is
+// copied into <appData>/Dropped/<time>/ (the system's own copy of an item goes away when its load returns) and
+// Window::onFilesDropped gets the copies' paths at the drop point. A window without onFilesDropped refuses drops.
+void installFileDrop(Window& w, UIView* canvas);
+// Dev / CI: the second half of a drop for files already on disk: copied the same way, then onFilesDropped at windowPos.
+void dropFiles(Window& w, const std::vector<std::wstring>& paths, Point windowPos);
 
 // The ⌘ shortcuts the iPad's ⌘-hold overlay lists (play / pause, search, next / previous, like, ...) as UIKeyCommands whose
 // action is `@selector(stKeyCommand:)`, to be returned from STRootViewController's -keyCommands (W), and the handler that

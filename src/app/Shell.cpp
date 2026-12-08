@@ -1887,6 +1887,9 @@ bool QueuePanel::onMouseDown(const ui::MouseEvent& e) {
         return false;
     }
     if (e.button != ui::MouseButton::Left) return false;
+#if defined(ST_IOS) && ST_IOS
+    touchHeld_ = false;
+#endif
     // The hovered row's "×": out of the queue at once. Touch mode has no hover to show it: a long press's menu removes.
     if (i != p->currentOrderIndex() && !ui::touchMode()) {
         const Rect rr = rowRect(i);
@@ -2037,8 +2040,31 @@ void QueuePanel::onMouseLeave() {
     invalidate();
 }
 
+#if defined(ST_IOS) && ST_IOS
+// A finger rested on a queue row: moving it now reorders the queue (onMouseMove's drag, as with a mouse; the scroll it
+// would have been is not started), a lift that moved nothing opens the row menu. The current song does not move.
+bool QueuePanel::onTouchHold(gfx::Point) {
+    auto* p = ctx().player;
+    if (!p || dragFrom_ < 0 || dragFrom_ == p->currentOrderIndex()) return false;
+    touchHeld_ = true;
+    return true;
+}
+#endif
+
 void QueuePanel::onMouseUp(const ui::MouseEvent& e) {
     auto* p = ctx().player;
+#if defined(ST_IOS) && ST_IOS
+    if (touchHeld_) {
+        touchHeld_ = false;
+        if (!dragging_) {
+            const int row = dragFrom_;
+            dragFrom_ = dragTo_ = -1;
+            showRowMenu(row, e.windowPos);
+            invalidate();
+            return;
+        }
+    }
+#endif
     if (dragging_ && dragFrom_ >= 0 && dragTo_ >= 0 && dragTo_ != dragFrom_) p->move(dragFrom_, dragTo_);
     else if (!dragging_ && dragFrom_ >= 0 && dragFrom_ == rowAt(e.pos) && dragFrom_ != p->currentOrderIndex())
         p->jumpTo(dragFrom_);

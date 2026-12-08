@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <typeinfo>
 #include <unordered_map>
 
 #ifndef _WIN32
@@ -418,6 +419,11 @@ void finish(gfx::Point windowPos) {
     DropTarget* target = g_drag.accepted ? g_drag.target : nullptr;
     const DragPayload payload = std::move(g_drag.payload);
     const bool explorer = g_drag.explorer;
+#if defined(ST_IOS) && ST_IOS
+    // CI's drag and drop check (tools/ios: "dragdrop: drop ... on <target>").
+    ST_LOG_INFO("dragdrop", "drop: {} songs / {} files on {}", payload.tracks.size(), payload.files.size(),
+                target ? typeid(*target).name() : "nothing");
+#endif
     endDrag();
     if (const std::wstring* list = explorer ? playlistFile(payload) : nullptr) transfer::importFile(*list);
     else if (target) target->drop(payload, windowPos);

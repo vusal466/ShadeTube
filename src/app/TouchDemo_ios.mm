@@ -8,13 +8,18 @@
 #include "ui/Window.h"
 #include "ui/WindowUikit.h"
 
+#import <Foundation/Foundation.h>
+
 #include <glib.h>
 
 #include <cxxabi.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <memory>
 #include <sstream>
@@ -41,9 +46,10 @@ struct State {
     std::function<void(const std::string&)> route;
     std::vector<Step> steps;
     size_t next = 0;
-    // A pan in progress: from, to, the start time.
+    // A pan or a drag in progress: from, to, the start time, how long the move takes.
     Point from, to;
     double panStart = 0;
+    double panMs = 300;
 };
 
 std::string className(const Widget* w) {
@@ -96,7 +102,7 @@ void runNext(State* s);
 
 gboolean panTick(gpointer data) {
     auto* s = static_cast<State*>(data);
-    const double t = std::min(1.0, (ui::frame::realNow() - s->panStart) / 300.0);
+    const double t = std::min(1.0, (ui::frame::realNow() - s->panStart) / s->panMs);
     const Point p{s->from.x + static_cast<float>((s->to.x - s->from.x) * t), s->from.y + static_cast<float>((s->to.y - s->from.y) * t)};
     if (t < 1.0) {
         inject(*s, TouchPhase::Moved, p);
@@ -129,7 +135,7 @@ void perform(State& s, const std::string& text) {
         }, new Up{sp, p}, nullptr);
         return;
     }
-    if (verb == "tapw") {
+    if (verb == "tapw" || verb == "holdw") {
         std::string name;
         float dy = -1;
         in >> name >> dy;
@@ -143,7 +149,7 @@ void perform(State& s, const std::string& text) {
         }
         const Rect v = visiblePart(found.front(), window);
         const Point p{v.cx(), dy >= 0 ? v.y + dy : v.cy()};
-        perform(s, "tap " + std::to_string(p.x) + " " + std::to_string(p.y));
+        perform(s, (verb == "holdw" ? "hold " : "tap ") + std::to_string(p.x) + " " + std::to_string(p.y));
         return;
     }
     if (verb == "pan") {
@@ -151,7 +157,74 @@ void perform(State& s, const std::string& text) {
         report(s, text, s.from);
         inject(s, TouchPhase::Began, s.from);
         s.panStart = ui::frame::realNow();
+        s.panMs = 300;
         g_timeout_add(16, &panTick, &s);
+        return;
+    }
+    // A long press, then a move (an in-app drag, P9.3): the finger rests 700 ms, moves for 600 ms and lifts.
+    if (verb == "drag") {
+        in >> s.from.x >> s.from.y >> s.to.x >> s.to.y;
+        report(s, text, s.from);
+        inject(s, TouchPhase::Began, s.from);
+        g_timeout_add_full(G_PRIORITY_DEFAULT, 700, [](gpointer d) -> gboolean {
+            auto* st = static_cast<State*>(d);
+            st->panStart = ui::frame::realNow();
+            st->panMs = 600;
+            g_timeout_add(16, &panTick, st);
+            return G_SOURCE_REMOVE;
+        }, &s, nullptr);
+        return;
+    }
+    // dragw FROM DY TO: from the widget FROM (its middle, DY below its top) to the middle of the widget TO.
+    if (verb == "dragw") {
+        std::string fromName, toName;
+        float dy = 0;
+        in >> fromName >> dy >> toName;
+        std::vector<Widget*> a, b;
+        collect(s.window->root(), fromName, window, a);
+        collect(s.window->root(), toName, window, b);
+        if (a.empty() || b.empty()) {
+            std::printf("touch demo: %s: no shown widget named like that\n", text.c_str());
+            std::fflush(stdout);
+            runNext(&s);
+            return;
+        }
+        const Rect va = visiblePart(a.front(), window), vb = visiblePart(b.back(), window);
+        report(s, "drag to " + className(b.back()), {vb.cx(), vb.cy()});
+        perform(s, "drag " + std::to_string(va.cx()) + " " + std::to_string(va.y + dy) + " " + std::to_string(vb.cx()) +
+                       " " + std::to_string(vb.cy()));
+        return;
+    }
+    // dropwav X Y: a 3 s tone written as "Electra drop test.wav" and dropped at (X, Y) as a file from another app would
+    // be (uikit::dropFiles: the same copy into the app's folder and Window::onFilesDropped as a real drop).
+    if (verb == "dropwav") {
+        Point p;
+        in >> p.x >> p.y;
+        report(s, text, p);
+        NSString* path = [NSTemporaryDirectory() stringByAppendingPathComponent:@"Electra drop test.wav"];
+        const uint32_t rate = 22050, n = rate * 3;
+        std::vector<uint8_t> wav(44 + n * 2);
+        auto put32 = [&](size_t at, uint32_t v) { for (int k = 0; k < 4; ++k) wav[at + k] = static_cast<uint8_t>(v >> (8 * k)); };
+        auto put16 = [&](size_t at, uint16_t v) { wav[at] = static_cast<uint8_t>(v); wav[at + 1] = static_cast<uint8_t>(v >> 8); };
+        std::memcpy(wav.data(), "RIFF", 4);
+        put32(4, 36 + n * 2);
+        std::memcpy(wav.data() + 8, "WAVEfmt ", 8);
+        put32(16, 16);
+        put16(20, 1);   // PCM
+        put16(22, 1);   // mono
+        put32(24, rate);
+        put32(28, rate * 2);
+        put16(32, 2);
+        put16(34, 16);
+        std::memcpy(wav.data() + 36, "data", 4);
+        put32(40, n * 2);
+        for (uint32_t i = 0; i < n; ++i)
+            put16(44 + i * 2, static_cast<uint16_t>(static_cast<int16_t>(8000 * std::sin(2 * 3.14159265 * 440 * i / rate))));
+        const bool ok = [[NSData dataWithBytes:wav.data() length:wav.size()] writeToFile:path atomically:YES];
+        std::printf("touch demo: dropwav wrote %s %s\n", path.UTF8String, ok ? "ok" : "failed");
+        std::fflush(stdout);
+        if (ok) ui::uikit::dropFiles(*s.window, {toWide(path.UTF8String)}, p);
+        runNext(&s);
         return;
     }
     if (verb == "tree") {

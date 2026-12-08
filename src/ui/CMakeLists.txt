@@ -26,6 +26,7 @@ elseif(ST_IOS)
     # iPadOS (docs/ipad/PLAN.md P5): the window is a UIKit view showing cairo frames (docs/ipad/P5-CONTRACT.md); no GTK.
     target_sources(st_ui PRIVATE
         Clipboard_uikit.mm
+        Drop_uikit.mm
         FileDialog_uikit.mm
         Keyboard_uikit.mm
         NativeMenu_uikit.mm

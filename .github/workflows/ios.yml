@@ -191,6 +191,29 @@ jobs:
           test "$status" -eq 0
           grep -q 'touch demo: tap .*TrackTable' out/logs/app-touch.txt
           grep -qh 'now playing: ' out/logs/app-touch.txt out/logs/app-touch-logs/*
+      - name: App drag and drop (P9.3; a held song row dragged into the queue, a file dropped from another app, a held row's menu)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens out/logs
+          SEED="$RUNNER_TEMP/electra-dnd"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          DEMO="16000:route queue;2500:dragw TrackTable 30 QueuePanel;3000:shot $PWD/out/screens/app-dnd-queue.png"
+          DEMO="$DEMO;1000:dropwav 330 520;8000:shot $PWD/out/screens/app-dnd-file.png"
+          DEMO="$DEMO;1000:holdw TrackTable 30;1500:shot $PWD/out/screens/app-dnd-menu.png"
+          status=0
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route "search:Rick Astley" \
+            --screenshot 40000 "$PWD/out/screens/app-dnd-end.png" 2>&1 | tee out/logs/app-dnd.txt || status=$?
+          mkdir -p out/logs/app-dnd-logs
+          cp -R "$SEED"/logs/. out/logs/app-dnd-logs/ 2>/dev/null || true
+          grep -h 'touch demo\|drop\|now playing' out/logs/app-dnd.txt out/logs/app-dnd-logs/* 2>/dev/null | head -40 || true
+          test "$status" -eq 0
+          grep -qh 'drop: 1 songs / 0 files on .*QueuePanel' out/logs/app-dnd.txt out/logs/app-dnd-logs/*
+          grep -qh 'drop: 1 of 1 items copied' out/logs/app-dnd.txt out/logs/app-dnd-logs/*
+          grep -qih 'now playing: .*drop test' out/logs/app-dnd.txt out/logs/app-dnd-logs/*
+          test -s out/screens/app-dnd-menu.png
       - name: Audio output test (null backend and Core Audio; run inside the simulator)
         if: always()
         run: |

@@ -1506,6 +1506,7 @@ bool TrackTable::onMouseDown(const ui::MouseEvent& e) {
     }
     if (e.button != ui::MouseButton::Left) return false;
 #if defined(ST_IOS) && ST_IOS
+    touchHeld_ = false;
     // Touch mode: the press acts on the tap's release (onMouseUp replays it); a press that becomes a scroll is cancelled
     // before it likes, queues or selects anything. Ctrl / Shift (a keyboard on the iPad) keep the desktop press.
     if (ui::touchMode() && !touchReplay_ && !e.ctrl && !e.shift) {
@@ -1602,8 +1603,39 @@ bool TrackTable::onMouseDown(const ui::MouseEvent& e) {
     return true;
 }
 
+#if defined(ST_IOS) && ST_IOS
+// A finger rested on a row (uikit::TouchController's long press): the row becomes the desktop press it waited to be
+// (selected, or the selection it belongs to), so moving it drags its songs (onMouseMove, past dragdrop::kThreshold) and
+// a lift that dragged nothing opens the row menu (onMouseUp). The header and a release already seen keep the right click.
+bool TrackTable::onTouchHold(gfx::Point windowPos) {
+    if (touchRow_ < 0 || touchRow_ >= static_cast<int>(view_.size())) return false;
+    const int i = touchRow_;
+    const int ti = view_[i];
+    touchRow_ = -1;
+    if (!(selected_.contains(ti) && selected_.size() > 1)) selected_ = {ti};
+    anchor_ = rangeFrom_ = i;
+    collapseOnUp_ = -1;
+    pressRow_ = i;
+    pressPos_ = windowPos;
+    touchHeld_ = true;
+    invalidate();
+    return true;
+}
+#endif
+
 void TrackTable::onMouseUp(const ui::MouseEvent& e) {
 #if defined(ST_IOS) && ST_IOS
+    if (touchHeld_) {   // the lift of a held row: its menu, unless the finger dragged the songs away
+        touchHeld_ = false;
+        if (!dragging_) {
+            pressRow_ = -1;
+            reorderRows_.clear();
+            dropAt_ = -1;
+            if (!selected_.empty()) showTrackMenu(selectedTracks(), e.windowPos, playlistId_, recommendKey_, menuRemove());
+            invalidate();
+            return;
+        }
+    }
     if (touchRow_ >= 0) {   // the release of a touch-mode press: a tap on the same row replays the press as a click
         const int row = touchRow_;
         touchRow_ = -1;

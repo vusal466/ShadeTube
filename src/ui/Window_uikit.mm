@@ -945,6 +945,7 @@ Window::Window(const WindowOptions& options) : gtk_(std::make_unique<Gtk>()), op
     g.touch = std::make_unique<uikit::TouchController>(*this, g.view);
     g.touch->installRecognizers();
     g.keyboard = std::make_unique<uikit::KeyboardController>(*this, g.view);
+    uikit::installFileDrop(*this, g.view);
     applyTheme();
     if (options.backdrop) setBackdrop(true);
     noteChange(clientRect());

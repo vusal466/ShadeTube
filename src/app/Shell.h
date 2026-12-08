@@ -228,6 +228,9 @@ public:
     void onMouseMove(const ui::MouseEvent& e) override;
     void onMouseUp(const ui::MouseEvent& e) override;
     void onMouseLeave() override;
+#if defined(ST_IOS) && ST_IOS
+    bool onTouchHold(gfx::Point windowPos) override;   // a held row (not the current one): it moves, or its menu on the lift
+#endif
     LPCWSTR cursor() const override { return hover_ >= 0 ? IDC_HAND : IDC_ARROW; }
     // Drag and drop: songs (or files from Explorer) go into the queue where they are dropped.
     bool dragOver(const DragPayload& payload, gfx::Point windowPos) override;
@@ -275,6 +278,9 @@ private:
     int dragFrom_ = -1, dragTo_ = -1;    // order indices: the row being moved and the slot it goes to
     float dragStartY_ = 0, dragY_ = 0;   // the press and the pointer (local y)
     bool dragging_ = false;
+#if defined(ST_IOS) && ST_IOS
+    bool touchHeld_ = false;             // a long press kept the row (onTouchHold): the lift opens its menu unless it moved
+#endif
     ui::Anim dragLineY_;                 // the insertion line glides between slots
     int dropAt_ = -1;                    // songs dragged in from elsewhere: order index of the insertion line
     double lastScrollTick_ = 0;
