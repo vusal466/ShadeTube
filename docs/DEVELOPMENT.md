@@ -6466,6 +6466,14 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   injects scripted touches into the main window (`tap X Y`, `tapw <class> [dy]`, `pan X1 Y1 X2 Y2`, `hold X Y`, `tree
   <class>`) and logs the widget under each; CI opens `--route "search:Rick Astley"`, taps the first song row and checks
   `now playing:`.
+- **iPad sizes** (P9.2; `Shell.cpp` under `ST_IOS`): below 960 DIP of window width the sidebar is the icon rail whatever
+  the saved state says (`narrow_`; the saved state is back above it), below 1000 the right panel (queue, friends, lyrics)
+  lies over the page with a shadow instead of taking a column (`panelsOverlay_`), and below 900 `PlayerBar` is compact
+  (no cast, lyrics, sleep or Jam buttons, no visualizer). Dev flags (`main_ios.mm`): `--window-size WxH` puts the app in
+  a W×H box at the top left of the screen (`ui::setDevHostSize`, each side at least 320), `--orientation
+  portrait|landscape` asks the scene for that orientation. The touch demo has `route <spec>` (a page, `nowplaying`,
+  `queue`, `queue-off`) and `shot <png>` steps; `tools/ios/size-matrix.sh <exe> <shots> <logs>` drives six sizes (mini,
+  Air 11, Pro 13; portrait and landscape) through eight pages each, the CI step "iPad sizes".
 
 ## 4. Coding conventions
 
