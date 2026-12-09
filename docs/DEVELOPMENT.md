@@ -6474,6 +6474,18 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   portrait|landscape` asks the scene for that orientation. The touch demo has `route <spec>` (a page, `nowplaying`,
   `queue`, `queue-off`) and `shot <png>` steps; `tools/ios/size-matrix.sh <exe> <shots> <logs>` drives six sizes (mini,
   Air 11, Pro 13; portrait and landscape) through eight pages each, the CI step "iPad sizes".
+- **Drag and drop** (P9.3): a finger held still for the long press on a song row (`TrackTable`) or a queue row
+  (`QueuePanel`) becomes a mouse press that drags: `Touch_uikit.mm` asks the widgets under the finger, innermost first,
+  `Widget::onTouchHold(windowPos)` (iOS only), and the first that says yes puts the gesture in `Mode::Held` (a light
+  haptic); later moves are mouse moves with the button down, so the desktop drag code (`dragdrop`, its threshold and
+  ghost) runs unchanged. Lifted without moving, the held row opens its menu (`showTrackMenu` / `showRowMenu`). The
+  hold preview (`Preview.cpp`, mode "hold") declines a finger in touch mode, so a long press is the drag there; a
+  trackpad still previews. Files from other apps: `Drop_uikit.mm` puts a `UIDropInteraction` on the canvas view
+  (audio, folders, playlists incl. M3U, CSV, XML, JSON; local sessions refused), feeds the hover to `onFilesDragOver`
+  with placeholder paths, and on drop loads each item in place (security scope) and copies it to
+  `<appData>/Dropped/<stamp>/` before `onFilesDropped`, the same path as a desktop file drop. Touch demo steps:
+  `drag X1 Y1 X2 Y2`, `dragw FROM DY TO`, `holdw NAME [DY]` and `dropwav X Y` (a 3 s test tone through
+  `uikit::dropFiles`); CI step "App drag and drop".
 
 ## 4. Coding conventions
 
