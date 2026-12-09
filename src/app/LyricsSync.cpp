@@ -781,6 +781,10 @@ bool writeText(const fs::path& file, const std::string& text) {
 }
 
 void showFileToast(const std::wstring& message, const fs::path& file) {
+#if defined(ST_IOS) && ST_IOS
+    sysopen::savedFile(message, file.wstring());   // the share sheet; "Paylaş" instead of "Dosyayı göster" (P10.1)
+    return;
+#endif
     ui::Toasts::show(ctx().window, message, ui::ToastKind::Success, tr(L"Dosyayı göster"), [file] {
         sysopen::reveal(file.wstring());
     });

@@ -230,6 +230,10 @@ std::wstring askSavePath(const std::wstring& name) {
 #endif
 
 void showFileToast(const std::wstring& message, const std::wstring& file) {
+#if defined(ST_IOS) && ST_IOS
+    sysopen::savedFile(message, file);   // the share sheet; "Paylaş" instead of "Dosyayı göster" (P10.1)
+    return;
+#endif
     ui::Toasts::show(ctx().window, message, ui::ToastKind::Success, tr(L"Dosyayı göster"), [file] {
         sysopen::reveal(file);
     });

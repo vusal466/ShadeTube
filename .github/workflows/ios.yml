@@ -214,6 +214,50 @@ jobs:
           grep -qh 'drop: 1 of 1 items copied' out/logs/app-dnd.txt out/logs/app-dnd-logs/*
           grep -qih 'now playing: .*drop test' out/logs/app-dnd.txt out/logs/app-dnd-logs/*
           test -s out/screens/app-dnd-menu.png
+      - name: Share sheet and links (P10.1; a saved card goes on through the share sheet, a web link opens Safari)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/screens out/logs
+          SEED="$RUNNER_TEMP/electra-share"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          DEMO="12000:sharecard;7000:presented;500:dismiss;1500:shot $PWD/out/screens/app-share-toast.png"
+          DEMO="$DEMO;1000:openurl https://example.com/"
+          CONSOLE=build/ios-run-app/console.txt
+          # The share sheet and Safari are UIKit, not the app's canvas: the simulator's own screenshots. Opening Safari puts
+          # the app in the background, where it never ends by itself: it is stopped once Safari's screenshot is taken.
+          ( sleep 5
+            for i in $(seq 1 240); do
+              if grep -q 'touch demo: sharecard' "$CONSOLE" 2>/dev/null; then
+                sleep 4; xcrun simctl io booted screenshot out/screens/app-share-sheet.png >/dev/null 2>&1; break
+              fi
+              sleep 0.5
+            done
+            for i in $(seq 1 240); do
+              if grep -q 'touch demo: openurl' "$CONSOLE" 2>/dev/null; then
+                sleep 5; xcrun simctl io booted screenshot out/screens/app-open-url.png >/dev/null 2>&1; break
+              fi
+              sleep 0.5
+            done
+            xcrun simctl spawn booted launchctl list 2>/dev/null | grep -i mobilesafari > out/logs/app-share-safari.txt || true
+            ls -l "$(xcrun simctl get_app_container booted az.electra.ipad data 2>/dev/null)/Documents/Exports" > out/logs/app-share-exports.txt 2>&1 || true
+            xcrun simctl terminate booted az.electra.ipad >/dev/null 2>&1 || true ) &
+          status=0
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
+            2>&1 | tee out/logs/app-share.txt || status=$?
+          wait || true
+          mkdir -p out/logs/app-share-logs
+          cp -R "$SEED"/logs/. out/logs/app-share-logs/ 2>/dev/null || true
+          echo "run-app status $status (the app is stopped from outside)"
+          grep -h 'touch demo\|share\|open' out/logs/app-share.txt out/logs/app-share-logs/* 2>/dev/null | head -40 || true
+          cat out/logs/app-share-safari.txt out/logs/app-share-exports.txt || true
+          grep -q 'touch demo: presented UIActivityViewController' out/logs/app-share.txt
+          grep -q 'Electra share test.png' out/logs/app-share-exports.txt
+          grep -qi 'mobilesafari' out/logs/app-share-safari.txt
+          test -s out/screens/app-share-sheet.png
+          test -s out/screens/app-share-toast.png
       - name: Audio output test (null backend and Core Audio; run inside the simulator)
         if: always()
         run: |

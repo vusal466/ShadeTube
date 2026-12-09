@@ -184,7 +184,11 @@ void showFolderMenu(const std::wstring& path, const std::wstring& name, gfx::Poi
     items.push_back(ui::MenuItem::sep());
     if (auto edit = tagedit::menuItem(*tracks)) items.push_back(std::move(*edit));
     items.push_back({tr(L"Dışa aktar…"), "share", L"", [tracks, name] { transfer::exportTracks(toUtf8(name), *tracks); }});
-    if (!path.empty())
+    bool showable = !path.empty();
+#if defined(ST_IOS) && ST_IOS
+    showable = showable && sysopen::canReveal(path);   // Files lists only the app's Documents (P10.1)
+#endif
+    if (showable)
         items.push_back({tr(L"Klasörü aç"), "folder", L"", [path] {
                              sysopen::folder(path);
                          }});

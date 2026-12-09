@@ -14,6 +14,10 @@
 //                        of the last shown widget named like TO
 //   dropwav X Y          writes a 3 s tone "Electra drop test.wav" and drops it at (X, Y) as a file from another app
 //                        would be (uikit::dropFiles)
+//   sharecard            saves a test card "Electra share test" as a share card would (share::exportCard, Save: the
+//                        share sheet, P10.1)
+//   presented / dismiss  logs the class of the view controller presented over the app ("nothing") / closes it
+//   openurl URL          sysopen::url(URL)
 //   tree NAME            logs every shown widget whose class name contains NAME with its window rect
 //   route SPEC           goes where --route SPEC would start ("search:<q>", "library", "settings", ...), or "nowplaying",
 //                        "queue" / "queue-off" (the app's callback)

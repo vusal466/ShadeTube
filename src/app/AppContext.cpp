@@ -1036,7 +1036,11 @@ void showTrackMenu(const std::vector<Track>& picked, gfx::Point windowPos, const
     bool fileGroup = false;
     if (!many && isLocal(track)) {
         const std::wstring path = LocalLibrary::get().pathFor(track.id);
-        if (!path.empty()) {
+        bool showable = !path.empty();
+#if defined(ST_IOS) && ST_IOS
+        showable = showable && sysopen::canReveal(path);   // Files lists only the app's Documents (P10.1)
+#endif
+        if (showable) {
             items.push_back({tr(L"Dosya konumunu aç"), "folder", L"", [path] {
                                  sysopen::reveal(path);
                              }});

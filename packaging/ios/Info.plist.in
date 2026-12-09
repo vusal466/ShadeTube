@@ -47,6 +47,9 @@
 
     <key>NSMicrophoneUsageDescription</key>
     <string>Çalan şarkıyı tanımak için mikrofon kullanılır.</string>
+    <!-- The share sheet's "Save Image" (share cards, P10.1) writes to Photos: without this key it crashes the app. -->
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Paylaşım kartlarını Fotoğraflar'a kaydetmek için kullanılır.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Telefonla uzaktan kumanda ve yerel ağdaki cihazlara yayın için yerel ağ kullanılır.</string>
 

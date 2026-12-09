@@ -7,13 +7,19 @@
 //             (logged).
 //   reveal()  the file's folder in Files when the file is inside Documents (which is where "Dışa aktar" / downloads write),
 //             else the share sheet.
+//   share()   the share sheet for a file (P10.1): exports, share cards and the year in review's cards go on from there, as
+//             there is no save dialog (ui/FileDialog writes them to Documents/Exports). savedFile(): that sheet at once, and
+//             a toast whose "Paylaş" opens it again. canReveal(): Files can show the file's folder (inside Documents).
 // TODO: a QLPreviewController for audio / image / text files ("open") instead of the share sheet.
 // UI thread (a call from another thread is hopped to the main queue). Never throws; failures are logged.
 #if defined(ST_IOS) && ST_IOS
 #include "app/SystemOpen.h"
 
+#include "app/AppContext.h"
+#include "core/I18n.h"
 #include "core/Log.h"
 #include "core/Utf.h"
+#include "ui/Popups.h"
 
 #import <UIKit/UIKit.h>
 
@@ -79,7 +85,8 @@ void openUrl(const std::string& uri) {
         [UIApplication.sharedApplication openURL:url
                                          options:@{}
                                completionHandler:^(BOOL ok) {
-                                   if (!ok) ST_LOG_WARN(kTag, "opening a URL failed: {}", copy);
+                                   if (ok) ST_LOG_INFO(kTag, "opened {}", copy);
+                                   else ST_LOG_WARN(kTag, "opening a URL failed: {}", copy);
                                }];
     });
 }
@@ -128,7 +135,12 @@ void shareFile(NSString* file) {
             pop.sourceRect = CGRectMake(CGRectGetMidX(top.view.bounds), CGRectGetMidY(top.view.bounds), 1, 1);
             pop.permittedArrowDirections = 0;
         }
-        [top presentViewController:sheet animated:YES completion:nil];
+        NSString* name = file.lastPathComponent;
+        [top presentViewController:sheet
+                          animated:YES
+                        completion:^{
+                            ST_LOG_INFO(kTag, "share sheet shown for {}", name.UTF8String ?: "");
+                        }];
     });
 }
 
@@ -180,7 +192,35 @@ void revealFile(const std::string& p) {
     if (!showInFiles([path stringByDeletingLastPathComponent])) shareFile(path);
 }
 
+void shareExisting(const std::string& p) {
+    if (p.empty()) return;
+    NSString* path = ns(p);
+    bool exists = false;
+    if (isDirectory(path, &exists) || !exists) {
+        ST_LOG_WARN(kTag, "nothing to share at {}", p);
+        return;
+    }
+    shareFile(path);
+}
+
 } // namespace
+
+void share(std::wstring_view file) { shareExisting(toUtf8(file)); }
+
+void savedFile(const std::wstring& message, std::wstring_view file) {
+    const std::wstring copy(file);
+    shareExisting(toUtf8(copy));
+    ui::Toasts::show(ctx().window, message, ui::ToastKind::Success, tr(L"Paylaş"), [copy] { shareExisting(toUtf8(copy)); });
+}
+
+bool canReveal(std::wstring_view file) {
+    if (file.empty()) return false;
+    NSString* path = ns(toUtf8(file));
+    bool exists = false;
+    const bool dir = isDirectory(path, &exists);
+    NSString* folder = dir ? path : [path stringByDeletingLastPathComponent];
+    return insideDocuments([folder stringByResolvingSymlinksInPath]);
+}
 
 void url(std::wstring_view uri) { openUrl(toUtf8(uri)); }
 void url(std::string_view uri) { openUrl(std::string(uri)); }

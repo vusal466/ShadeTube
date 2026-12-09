@@ -1,6 +1,9 @@
 // SHADETUBE_TOUCH_DEMO (TouchDemo_ios.h): scripted touches for CI screenshots and checks on iPadOS.
 #include "app/TouchDemo_ios.h"
 
+#include "app/ShareCard.h"
+#include "app/SystemOpen.h"
+
 #include "core/Log.h"
 #include "core/Utf.h"
 #include "ui/Anim.h"
@@ -9,6 +12,7 @@
 #include "ui/WindowUikit.h"
 
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 
 #include <glib.h>
 
@@ -224,6 +228,51 @@ void perform(State& s, const std::string& text) {
         std::printf("touch demo: dropwav wrote %s %s\n", path.UTF8String, ok ? "ok" : "failed");
         std::fflush(stdout);
         if (ok) ui::uikit::dropFiles(*s.window, {toWide(path.UTF8String)}, p);
+        runNext(&s);
+        return;
+    }
+    // sharecard: a 360 x 640 unit card (a gradient and the mark) saved as "Electra share test" the way the lyrics and
+    // year-in-review cards are (share::exportCard, Action::Save: Documents/Exports, then the share sheet, P10.1).
+    if (verb == "sharecard") {
+        std::printf("touch demo: sharecard\n");
+        std::fflush(stdout);
+        share::exportCard(
+            [](gfx::Canvas& c, const Rect& r, share::CardContext& cx) {
+                const share::Palette pal = share::fallbackPalette();
+                share::fillGradient3(c, r, {r.x, r.y}, {r.right(), r.bottom()}, share::deepen(pal.vivid, 0.30f),
+                                     share::deepen(pal.second, 0.19f), pal.deep);
+                const float unit = r.w / share::kShortEdgeUnits;
+                share::drawMark(c, cx, {r.x + 32 * unit, r.y + r.h / 2}, 40 * unit, share::onColorInk(pal.vivid).fg,
+                                share::lift(pal.vivid));
+            },
+            360.f, 640.f, share::Action::Save, L"Electra share test");
+        runNext(&s);
+        return;
+    }
+    // presented: the class of the view controller presented over the app (the share sheet: UIActivityViewController).
+    // dismiss: closes it.
+    if (verb == "presented" || verb == "dismiss") {
+        UIViewController* top = nil;
+        for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            UIWindow* w = static_cast<UIWindowScene*>(scene).keyWindow ?: static_cast<UIWindowScene*>(scene).windows.firstObject;
+            if (w.rootViewController) top = w.rootViewController;
+            break;
+        }
+        UIViewController* shown = top.presentedViewController;
+        std::printf("touch demo: %s %s\n", verb.c_str(), shown ? NSStringFromClass([shown class]).UTF8String : "nothing");
+        std::fflush(stdout);
+        if (verb == "dismiss" && shown) [top dismissViewControllerAnimated:NO completion:nil];
+        runNext(&s);
+        return;
+    }
+    // openurl URL: sysopen::url (Safari for a web page).
+    if (verb == "openurl") {
+        std::string url;
+        std::getline(in >> std::ws, url);
+        std::printf("touch demo: openurl %s\n", url.c_str());
+        std::fflush(stdout);
+        sysopen::url(std::string_view(url));
         runNext(&s);
         return;
     }
