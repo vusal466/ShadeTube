@@ -39,6 +39,7 @@
 #include "app/SmartShuffle.h"
 #include "app/Smtc.h"
 #if defined(ST_IOS) && ST_IOS
+#include "app/DownloadSync.h"
 #include "app/TouchDemo_ios.h"
 #include "audio/AudioSession_ios.h"
 #endif
@@ -670,6 +671,12 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
     netWatch_ = std::make_unique<NetworkWatch>([this] {
         http::networkChanged();   // Linux: drop pooled connections and cached names; Windows: nothing to do
         if (session_) session_->networkChanged();
+#if defined(ST_IOS) && ST_IOS
+        // iPadOS (P10.2): GIO's monitor sees nothing there, so the path is also what retries failed covers and
+        // re-reads the metered state for download sync (cellular / Low Data Mode).
+        gfx::ImageCache::get().retryFailed();
+        sync::networkChanged();
+#endif
     });
     c.showConnect = [this](bool on) {
         if (shell_) shell_->setConnect(on);

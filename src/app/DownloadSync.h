@@ -58,6 +58,11 @@ int64_t syncedBytes();                     // sync downloads on disk
 const std::vector<Rule>& rules();
 // Fired on the UI thread when rules, their status or the pause state change. Dies with its Lifetime.
 void subscribe(Lifetime::Ref owner, std::function<void()> fn);
+#if defined(ST_IOS) && ST_IOS
+// iPadOS (P10.2): the path changed (app/NetworkWatch): checks the metered state now instead of within a minute, so sync
+// downloads stop on cellular / Low Data Mode and go on over Wi-Fi at once. UI thread.
+void networkChanged();
+#endif
 
 // "Çevrimdışı kullanılabilir yap" / "Çevrimdışı senkronu kapat" for context menus.
 ui::MenuItem menuItem(const Target& t);

@@ -1,6 +1,7 @@
 // SHADETUBE_TOUCH_DEMO (TouchDemo_ios.h): scripted touches for CI screenshots and checks on iPadOS.
 #include "app/TouchDemo_ios.h"
 
+#include "app/NetworkWatch.h"
 #include "app/ShareCard.h"
 #include "app/SystemOpen.h"
 
@@ -273,6 +274,20 @@ void perform(State& s, const std::string& text) {
         std::printf("touch demo: openurl %s\n", url.c_str());
         std::fflush(stdout);
         sysopen::url(std::string_view(url));
+        runNext(&s);
+        return;
+    }
+    // netpath [A E C]: the path NetworkWatch saw last; with flags, a made-up one first (it reaches the watcher's queue
+    // asynchronously, so the line after it may still show the old path: a later "netpath" shows the new one).
+    if (verb == "netpath") {
+        int a = -1, e = 0, c = 0;
+        if (in >> a >> e >> c) {
+            std::printf("touch demo: netpath simulate available=%d expensive=%d constrained=%d\n", a, e, c);
+            NetworkWatch::simulatePath(a != 0, e != 0, c != 0);
+        } else {
+            std::printf("touch demo: netpath %s\n", NetworkWatch::describePath().c_str());
+        }
+        std::fflush(stdout);
         runNext(&s);
         return;
     }

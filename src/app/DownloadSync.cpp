@@ -6,6 +6,9 @@
 #include "app/Blacklist.h"
 #include "app/Components.h"
 #include "app/Downloads.h"
+#if defined(ST_IOS) && ST_IOS
+#include "app/NetworkWatch.h"
+#endif
 #include "app/PageWidgets.h"
 #include "app/Router.h"
 #include "app/SettingsWidgets.h"
@@ -154,7 +157,9 @@ void save() {
 // limit). Unknown (no profile, API failure) = not metered. Linux: GNetworkMonitor's network-metered (NetworkManager's
 // metered flag, guessed or set by the user; the portal in a Flatpak); false where the monitor can't tell.
 bool queryMetered() {
-#ifndef _WIN32
+#if defined(ST_IOS) && ST_IOS
+    return NetworkWatch::metered();   // iPadOS: nw_path_monitor's expensive / constrained (P10.2)
+#elif !defined(_WIN32)
     GNetworkMonitor* monitor = g_network_monitor_get_default();
     return monitor && g_network_monitor_get_network_metered(monitor);
 #else
@@ -854,6 +859,20 @@ void showExcluded(const std::string& ruleId) {
 }
 
 } // namespace
+
+#if defined(ST_IOS) && ST_IOS
+void networkChanged() {
+    // The answer is an atomic NetworkWatch keeps (no system query, no worker): read it here, at once.
+    auto& e = engine();
+    e.netCheckedAt = steadyMs();
+    const bool metered = NetworkWatch::metered();
+    if (metered == e.metered) return;
+    e.metered = metered;
+    ST_LOG_INFO("sync", "connection {}", metered ? "metered" : "not metered");
+    notify();
+    ctx().downloads.tick();   // resume waiting sync downloads right away
+}
+#endif
 
 // ---- Public API -----------------------------------------------------------------------------------------------------
 

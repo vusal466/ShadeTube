@@ -258,6 +258,30 @@ jobs:
           grep -qi 'mobilesafari' out/logs/app-share-safari.txt
           test -s out/screens/app-share-sheet.png
           test -s out/screens/app-share-toast.png
+      - name: Network path (P10.2; nw_path_monitor, cellular / Low Data Mode = metered for download sync)
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p out/logs
+          SEED="$RUNNER_TEMP/electra-net"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          # The real path first, then made-up ones (the simulator has the Mac's network only): cellular, Low Data Mode
+          # on Wi-Fi, no network, Wi-Fi again. "netpath" alone prints what the watcher saw last.
+          DEMO="10000:netpath;0:netpath 1 1 0;2000:netpath;0:netpath 1 0 1;2000:netpath;0:netpath 0 0 0;2000:netpath"
+          DEMO="$DEMO;0:netpath 1 0 0;3000:netpath"
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO"             tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home             2>&1 | tee out/logs/app-net.txt
+          mkdir -p out/logs/app-net-logs
+          cp -R "$SEED"/logs/. out/logs/app-net-logs/ 2>/dev/null || true
+          grep -h 'touch demo: netpath\|network\|connection' out/logs/app-net.txt out/logs/app-net-logs/* 2>/dev/null | head -40 || true
+          grep -q 'touch demo: netpath satisfied cellular expensive, metered' out/logs/app-net.txt
+          grep -q 'touch demo: netpath satisfied wifi constrained, metered' out/logs/app-net.txt
+          grep -q 'touch demo: netpath unsatisfied none, not metered' out/logs/app-net.txt
+          grep -q 'touch demo: netpath satisfied wifi, not metered' out/logs/app-net.txt
+          grep -qh 'network path at start' out/logs/app-net-logs/*
+          grep -qh 'network path (simulated): satisfied wifi, not metered (back)' out/logs/app-net-logs/*
+          grep -qh 'connection metered' out/logs/app-net-logs/*
+          grep -qh 'connection not metered' out/logs/app-net-logs/*
       - name: Audio output test (null backend and Core Audio; run inside the simulator)
         if: always()
         run: |
