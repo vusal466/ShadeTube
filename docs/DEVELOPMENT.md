@@ -6486,6 +6486,15 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   `<appData>/Dropped/<stamp>/` before `onFilesDropped`, the same path as a desktop file drop. Touch demo steps:
   `drag X1 Y1 X2 Y2`, `dragw FROM DY TO`, `holdw NAME [DY]` and `dropwav X Y` (a 3 s test tone through
   `uikit::dropFiles`); CI step "App drag and drop".
+- **Open and share** (P10.1; `SystemOpen_ios.mm`): `sysopen::url` -> `openURL:` (Safari, Mail; `ms-settings:` dropped),
+  `path` on a file -> the share sheet, on a folder or `reveal` -> the Files app (`shareddocuments://`) when it is inside
+  Documents. There is no save dialog (`FileDialog_uikit.mm` save = `Documents/Exports/<name>`), so the five "saved"
+  toasts (`showFileToast` in ShareCard, PlaylistTransfer, LyricsSync, RuleListsPage, ThemeStudio) call
+  `sysopen::savedFile` under `ST_IOS`: the share sheet opens at once (an iPad popover in the middle of the view) and
+  the toast offers "Paylaş" instead of "Dosyayı göster". `sysopen::canReveal` hides "Dosya konumunu aç" (song menu)
+  and "Klasörü aç" (Yerel dosyalar) for files outside Documents (folders the user picked). Info.plist has
+  `NSPhotoLibraryAddUsageDescription` for the sheet's "Save Image". Touch demo: `sharecard`, `presented`, `dismiss`,
+  `openurl URL`; CI step "Share sheet and links" (simulator screenshots of the sheet and of Safari).
 
 ## 4. Coding conventions
 
