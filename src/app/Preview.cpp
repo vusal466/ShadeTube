@@ -20,6 +20,7 @@
 #include "gfx/Theme.h"
 #include "spotify/SpotifyApi.h"
 #include "ui/Acrylic.h"
+#include "ui/TouchMode.h"
 #include "ui/Window.h"
 #include "ytmusic/YtMusic.h"
 
@@ -560,6 +561,9 @@ void initPreview() {
         w->holdSlop = dragdrop::kThreshold;   // moving as far as a drag starts cancels the hold
         w->onHold = [](ui::Widget* pressed, gfx::Point pos) {
             if (currentMode() != Mode::Hold) return false;
+            // iPadOS finger (touch mode; always false on the desktop): a long press is the drag / the row menu there
+            // (P9.3, Widget::onTouchHold), as in other iPad apps. A trackpad click held down still previews.
+            if (ui::touchMode()) return false;
             for (ui::Widget* x = pressed; x; x = x->parent()) {
                 auto* src = dynamic_cast<PreviewSource*>(x);
                 if (!src) continue;

@@ -446,8 +446,9 @@ void buildScript() {
         std::printf("  scroll offset: before %.1f, at the lift %.1f, +60 ms %.1f, +200 ms %.1f, +450 ms %.1f\n", before, lift,
                     v1, v2, v3);
         check(lift > before + 100, fmt("the swipe scrolled the list (%.0f -> %.0f DIP)", before, lift));
-        check(v1 > lift + 0.5f && v2 > v1 + 0.5f && v3 > v2 + 0.5f,
-              "the list keeps moving after the lift (inertial fling)");
+        // +60 ms may fall before the fling's first frame on a busy runner (run 48234345052: +0.3 DIP, then +164): the
+        // list must not go back, and must have moved on by +200 ms and again by +450 ms.
+        check(v1 >= lift && v2 > lift + 0.5f && v3 > v2 + 0.5f, "the list keeps moving after the lift (inertial fling)");
         check(g.gallery->rowTaps() == taps0, "the swipe did not click the row under the finger");
         return go(100);
     });
