@@ -545,6 +545,13 @@ void DownloadManager::load() {
     for (auto& d : records.items) {
         if (d.state == DlState::Queued) ++queued;
         if (d.state == DlState::Done) {
+#if defined(ST_IOS) && ST_IOS
+            // iPadOS: a file saved under an older app container (moved on an update / reinstall) is under this one now.
+            if (std::string now = paths::rebaseContainer(d.filePath); now != d.filePath) {
+                d.filePath = std::move(now);
+                dirty_ = true;
+            }
+#endif
             std::error_code ec;
             if (d.filePath.empty() || !std::filesystem::exists(toWide(d.filePath), ec)) {
                 if (auto found = d.filePath.empty() ? std::nullopt : recoverLossyFile(d.filePath)) {

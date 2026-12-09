@@ -20,6 +20,7 @@
 //   openurl URL          sysopen::url(URL)
 //   netpath [A E C]      logs the network path NetworkWatch sees; with three 0/1 flags (available, expensive,
 //                        constrained) hands it a made-up path first (P10.2: the simulator has no cellular)
+//   localfiles           logs the "Yerel dosyalar" folders and the files the library found in them (P10.3)
 //   tree NAME            logs every shown widget whose class name contains NAME with its window rect
 //   route SPEC           goes where --route SPEC would start ("search:<q>", "library", "settings", ...), or "nowplaying",
 //                        "queue" / "queue-off" (the app's callback)

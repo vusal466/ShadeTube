@@ -1,11 +1,13 @@
 // SHADETUBE_TOUCH_DEMO (TouchDemo_ios.h): scripted touches for CI screenshots and checks on iPadOS.
 #include "app/TouchDemo_ios.h"
 
+#include "app/LocalLibrary.h"
 #include "app/NetworkWatch.h"
 #include "app/ShareCard.h"
 #include "app/SystemOpen.h"
 
 #include "core/Log.h"
+#include "core/Settings.h"
 #include "core/Utf.h"
 #include "ui/Anim.h"
 #include "ui/Widget.h"
@@ -286,6 +288,21 @@ void perform(State& s, const std::string& text) {
             NetworkWatch::simulatePath(a != 0, e != 0, c != 0);
         } else {
             std::printf("touch demo: netpath %s\n", NetworkWatch::describePath().c_str());
+        }
+        std::fflush(stdout);
+        runNext(&s);
+        return;
+    }
+    // localfiles: "Yerel dosyalar" as the library has it: the listed folders, then the tracks' files (P10.3).
+    if (verb == "localfiles") {
+        const auto& lib = LocalLibrary::get();
+        std::printf("touch demo: localfiles loaded=%d scanning=%d tracks=%zu\n", lib.loaded() ? 1 : 0, lib.scanning() ? 1 : 0,
+                    lib.tracks().size());
+        for (const auto& f : Settings::get().localFolders) std::printf("touch demo: localfiles folder %s\n", f.c_str());
+        size_t n = 0;
+        for (const auto& t : lib.tracks()) {
+            if (++n > 20) break;
+            std::printf("touch demo: localfiles file %s\n", toUtf8(lib.pathFor(t.id)).c_str());
         }
         std::fflush(stdout);
         runNext(&s);

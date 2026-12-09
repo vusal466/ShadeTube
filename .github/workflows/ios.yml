@@ -285,6 +285,49 @@ jobs:
           grep -qh 'network path (simulated): satisfied wifi, not metered (back)' out/logs/app-net-logs/*
           grep -qh 'connection metered' out/logs/app-net-logs/*
           grep -qh 'connection not metered' out/logs/app-net-logs/*
+      - name: Local files (P10.3; Documents listed, its Downloads / Exports left out, a folder from an older container)
+        if: always()
+        timeout-minutes: 6
+        run: |
+          set -o pipefail
+          mkdir -p out/screens out/logs
+          SEED="$RUNNER_TEMP/electra-local"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          DATA=$(xcrun simctl get_app_container booted az.electra.ipad data)
+          mkdir -p "$DATA/Documents/Music" "$DATA/Documents/Downloads" "$DATA/Documents/Exports" "$DATA/tmp/ElectraOld"
+          # 3 s test tones: where the user copies music in Files, where the app keeps its own files, and a folder listed
+          # under an older container (the same app's data folder with another UUID, as after an update / reinstall).
+          python3 - "$DATA" <<'PY'
+          import math, struct, sys, wave
+          base = sys.argv[1]
+          tone = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 22050))) for i in range(22050 * 3))
+          for rel in ["Documents/Music/Electra local test.wav", "Documents/Downloads/Electra download test.wav",
+                      "Documents/Exports/Electra export test.wav", "tmp/ElectraOld/Electra old container test.wav"]:
+              with wave.open(base + "/" + rel, "wb") as w:
+                  w.setnchannels(1)
+                  w.setsampwidth(2)
+                  w.setframerate(22050)
+                  w.writeframes(tone)
+          PY
+          OLD=$(printf '%s' "$DATA" | sed -E 's#(/Containers/Data/Application/)[^/]+#\100000000-0000-0000-0000-000000000000#')
+          printf '{"openCatalog":"ytmusic","localFolders":["%s/tmp/ElectraOld"]}' "$OLD" > "$SEED/settings.json"
+          cat "$SEED/settings.json"; echo
+          DEMO="15000:localfiles;0:route local;5000:shot $PWD/out/screens/app-local.png;0:localfiles"
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
+            --screenshot 26000 "$PWD/out/screens/app-local-end.png" 2>&1 | tee out/logs/app-local.txt
+          mkdir -p out/logs/app-local-logs
+          cp -R "$SEED"/logs/. out/logs/app-local-logs/ 2>/dev/null || true
+          cp "$SEED/settings.json" out/logs/app-local-settings.json 2>/dev/null || true
+          grep -h 'touch demo: localfiles\|local' out/logs/app-local.txt out/logs/app-local-logs/* 2>/dev/null | head -40 || true
+          grep -q 'touch demo: localfiles folder .*/Documents$' out/logs/app-local.txt
+          grep -q 'touch demo: localfiles file .*/Documents/Music/Electra local test.wav' out/logs/app-local.txt
+          grep -q 'touch demo: localfiles file .*/tmp/ElectraOld/Electra old container test.wav' out/logs/app-local.txt
+          if grep -q 'touch demo: localfiles file .*Electra download test.wav' out/logs/app-local.txt; then echo 'Documents/Downloads was scanned'; exit 1; fi
+          if grep -q 'touch demo: localfiles file .*Electra export test.wav' out/logs/app-local.txt; then echo 'Documents/Exports was scanned'; exit 1; fi
+          if grep -q 'touch demo: localfiles folder .*00000000-0000' out/logs/app-local.txt; then echo 'the old container path was kept'; exit 1; fi
+          grep -qh 'iPadOS folders: 2 listed (Documents added), 1 from an older container' out/logs/app-local-logs/*
+          test -s out/screens/app-local.png
       - name: Audio output test (null backend and Core Audio; run inside the simulator)
         if: always()
         run: |

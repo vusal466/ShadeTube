@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 namespace st::paths {
 
@@ -79,6 +80,31 @@ fs::path downloadsDir() {
 }
 
 fs::path settingsFile() { return appData() / "settings.json"; }
+
+fs::path documentsDir() { return ensure(userDir(NSDocumentDirectory)); }
+
+std::string rebaseContainer(const std::string& path) {
+    static constexpr std::string_view kMarker = "/Containers/Data/Application/";
+    // "<anything>/Containers/Data/Application/<UUID>": the prefix up to and with the container's folder, or "".
+    const auto containerOf = [](std::string_view p) -> std::string_view {
+        const size_t at = p.find(kMarker);
+        if (at == std::string_view::npos) return {};
+        const size_t start = at + kMarker.size();
+        const size_t end = p.find('/', start);
+        if (end == start) return {};
+        return p.substr(0, end == std::string_view::npos ? p.size() : end);
+    };
+    static const std::string home = [] {
+        @autoreleasepool { return std::string(NSHomeDirectory().UTF8String); }
+    }();
+    const std::string_view current = containerOf(home);
+    const std::string_view old = containerOf(path);
+    if (current.empty() || old.empty()) return path;
+    // Same container ("/private/var" and "/var" name the same place on the device): only the folder name matters.
+    const auto leaf = [](std::string_view c) { return c.substr(c.rfind('/') + 1); };
+    if (leaf(old) == leaf(current)) return path;
+    return std::string(current) + path.substr(old.size());
+}
 
 fs::path runtimeDir() {
     static const fs::path dir = [] {

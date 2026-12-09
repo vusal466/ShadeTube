@@ -875,6 +875,23 @@ bool readFile(Entry& e, const fs::path& coverDir, const ScanCancel* cancel) {
 }
 #endif
 
+#if defined(ST_IOS) && ST_IOS
+// iPadOS (P10.3): Documents is listed on the first launch (app/LocalFolders_ios.mm), but its Downloads (the app's own
+// offline downloads, already in the library as such) and Exports (share cards, exported lists) are not the user's
+// music files. Compared in the form the walk builds its paths in (from the normalized listed folder).
+bool iosSkipped(const std::wstring& dir) {
+    static const std::vector<std::wstring> skipped = [] {
+        const std::wstring docs = normalizeFolder(toWide(paths::documentsDir().string()));
+        if (docs.empty()) return std::vector<std::wstring>{};
+        const std::wstring base = docs.back() == L'/' ? docs : docs + L'/';
+        return std::vector<std::wstring>{base + L"Downloads", base + L"Exports"};
+    }();
+    const bool skip = std::find(skipped.begin(), skipped.end(), dir) != skipped.end();
+    if (skip) ST_LOG_DEBUG("local", "not scanned (the app's own files): {}", toUtf8(dir));
+    return skip;
+}
+#endif
+
 std::vector<Entry> scan(const ScanOptions& o, const std::vector<Entry>& previous, ScanStats* statsOut) {
     ScanStats stats;
     const auto started = std::chrono::steady_clock::now();
@@ -961,6 +978,9 @@ std::vector<Entry> scan(const ScanOptions& o, const std::vector<Entry>& previous
                     isDir = S_ISDIR(st.st_mode);
                 }
                 if (isDir) {
+#if defined(ST_IOS) && ST_IOS
+                    if (iosSkipped(prefix + toWide(name))) continue;
+#endif
                     dirs.push_back(prefix + toWide(name));
                     continue;
                 }

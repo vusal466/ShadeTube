@@ -10,9 +10,12 @@
 // folder UTTypeFolder, asCopy:NO. The picked folder's security scope is opened (startAccessingSecurityScopedResource) and
 //        kept open for the life of the process, and a bookmark of it is saved in NSUserDefaults (key
 //        "az.electra.folderBookmarks": an array of { path, bookmark }) for the next launch:
-//            std::vector<std::filesystem::path> st::ui::filedialog::restoreFolderAccess();
+//            std::vector<std::pair<std::filesystem::path, std::filesystem::path>>
+//                st::ui::filedialog::restoreFolderAccess();
 //        (defined below, deliberately not declared in FileDialog.h: the app declares it itself where it calls it, once at
-//        launch) resolves the saved bookmarks, opens their scopes again and returns the folders that are still reachable.
+//        launch: app/LocalFolders_ios.mm) resolves the saved bookmarks, opens their scopes again and returns the folders
+//        that are still reachable as { the path saved with the bookmark, the path it resolves to now } (they differ when
+//        the folder or the app's container moved).
 // save   LIMITATION: the desktop contract returns a path the caller writes to afterwards. The iOS document picker can only
 //        export a file that already exists, so there is no way to let the user pick a destination for a file that does
 //        not exist yet. The call therefore returns "<app Documents>/Exports/<fileName>" (the folder is created; the default
@@ -35,6 +38,8 @@
 #include <cctype>
 #include <exception>
 #include <string>
+#include <utility>
+#include <vector>
 
 @interface STFileDialogDelegate : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
 @property(nonatomic) BOOL finished;
@@ -271,8 +276,8 @@ std::filesystem::path folder(Window* owner, const Options& options) {
 }
 
 // Not declared in FileDialog.h (see the file comment): re-opens the folders picked in earlier launches.
-std::vector<std::filesystem::path> restoreFolderAccess() {
-    std::vector<std::filesystem::path> out;
+std::vector<std::pair<std::filesystem::path, std::filesystem::path>> restoreFolderAccess() {
+    std::vector<std::pair<std::filesystem::path, std::filesystem::path>> out;
     try {
         NSUserDefaults* ud = NSUserDefaults.standardUserDefaults;
         NSMutableArray* keep = [NSMutableArray array];
@@ -291,9 +296,11 @@ std::vector<std::filesystem::path> restoreFolderAccess() {
                 [url startAccessingSecurityScopedResource];
                 [openFolders() addObject:url];
             }
-            out.push_back(pathFromURL(url));
+            NSString* saved = ((NSDictionary*)e)[@"path"];
+            const std::filesystem::path now = pathFromURL(url);
+            out.emplace_back([saved isKindOfClass:[NSString class]] && saved.length ? std::filesystem::path(saved.UTF8String) : now, now);
             [keep addObject:e];
-            if (stale) {
+            if (stale || out.back().first != now) {
                 NSData* fresh = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
                 if (fresh) keep[keep.count - 1] = @{@"path": url.path ?: @"", @"bookmark": fresh};
             }

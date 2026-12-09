@@ -40,6 +40,7 @@
 #include "app/Smtc.h"
 #if defined(ST_IOS) && ST_IOS
 #include "app/DownloadSync.h"
+#include "app/LocalFolders_ios.h"
 #include "app/TouchDemo_ios.h"
 #include "audio/AudioSession_ios.h"
 #endif
@@ -696,6 +697,9 @@ App::App(LaunchOptions options) : options_(std::move(options)) {
         if (!fallback && shell_) shell_->setConnect(true);
     };
 
+#if defined(ST_IOS) && ST_IOS
+    localfolders::prepare();   // container moves, picked folders' scopes, Documents in "Yerel dosyalar" (P10.3)
+#endif
     c.library.load();
     c.downloads.load();
     showShell();
