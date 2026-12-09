@@ -134,10 +134,10 @@ void endHover(Window* w) {
 } // namespace
 } // namespace st::ui::uikit
 
-using namespace st::ui;
+namespace ui = st::ui;   // not a using-directive: MacTypes.h has a global Point
 
 @interface STFileDropDelegate : NSObject <UIDropInteractionDelegate>
-@property(nonatomic, assign) Window* owner;
+@property(nonatomic, assign) ui::Window* owner;
 @property(nonatomic, weak) UIView* canvas;
 @end
 
@@ -145,18 +145,18 @@ using namespace st::ui;
     std::vector<std::wstring> _hover;   // this session's placeholders
 }
 
-- (Point)pointOf:(id<UIDropSession>)session {
+- (ui::Point)pointOf:(id<UIDropSession>)session {
     const float zoom = self.owner && self.owner->zoom() > 0 ? self.owner->zoom() : 1.f;
-    return uikit::fromView([session locationInView:self.canvas], zoom);
+    return ui::uikit::fromView([session locationInView:self.canvas], zoom);
 }
 
 - (BOOL)dropInteraction:(UIDropInteraction*)interaction canHandleSession:(id<UIDropSession>)session {
     if (!self.owner || !self.owner->onFilesDropped || session.localDragSession) return NO;
-    return [session hasItemsConformingToTypeIdentifiers:uikit::acceptedIdentifiers()];
+    return [session hasItemsConformingToTypeIdentifiers:ui::uikit::acceptedIdentifiers()];
 }
 
 - (void)dropInteraction:(UIDropInteraction*)interaction sessionDidEnter:(id<UIDropSession>)session {
-    _hover = uikit::placeholders(session);
+    _hover = ui::uikit::placeholders(session);
 }
 
 - (UIDropProposal*)dropInteraction:(UIDropInteraction*)interaction sessionDidUpdate:(id<UIDropSession>)session {
@@ -166,47 +166,47 @@ using namespace st::ui;
         } catch (const std::exception& e) {
             ST_LOG_ERROR("ui", "drop hover failed: {}", e.what());
         }
-        uikit::Access::requestFrame(*self.owner);
+        ui::uikit::Access::requestFrame(*self.owner);
     }
     return [[UIDropProposal alloc] initWithDropOperation:UIDropOperationCopy];
 }
 
 - (void)dropInteraction:(UIDropInteraction*)interaction sessionDidExit:(id<UIDropSession>)session {
-    uikit::endHover(self.owner);
+    ui::uikit::endHover(self.owner);
 }
 
 - (void)dropInteraction:(UIDropInteraction*)interaction sessionDidEnd:(id<UIDropSession>)session {
-    uikit::endHover(self.owner);
+    ui::uikit::endHover(self.owner);
     _hover.clear();
 }
 
 - (void)dropInteraction:(UIDropInteraction*)interaction performDrop:(id<UIDropSession>)session {
-    const Point at = [self pointOf:session];
-    uikit::endHover(self.owner);   // the drop starts and ends its own drag once the files are here (filesDropped)
+    const ui::Point at = [self pointOf:session];
+    ui::uikit::endHover(self.owner);   // the drop starts and ends its own drag once the files are here (filesDropped)
     NSMutableArray<NSItemProvider*>* providers = [NSMutableArray array];
     NSMutableArray<NSString*>* types = [NSMutableArray array];
     for (UIDragItem* item in session.items) {
-        NSString* ident = uikit::typeFor(item.itemProvider);
+        NSString* ident = ui::uikit::typeFor(item.itemProvider);
         if (!ident) continue;
         [providers addObject:item.itemProvider];
         [types addObject:ident];
     }
     if (providers.count == 0) return;
-    NSString* dir = uikit::newDropFolder();
+    NSString* dir = ui::uikit::newDropFolder();
     NSMutableArray* copied = [NSMutableArray array];
     for (NSUInteger i = 0; i < providers.count; ++i) [copied addObject:NSNull.null];
     dispatch_group_t group = dispatch_group_create();
     for (NSUInteger i = 0; i < providers.count; ++i) {
         NSItemProvider* provider = providers[i];
         NSString* ident = types[i];
-        NSString* name = uikit::nameFor(provider, ident);
+        NSString* name = ui::uikit::nameFor(provider, ident);
         dispatch_group_enter(group);
         [provider loadInPlaceFileRepresentationForTypeIdentifier:ident
                                                completionHandler:^(NSURL* url, BOOL inPlace, NSError* error) {
                                                    NSString* dest = nil;
                                                    if (url) {
                                                        const BOOL scoped = inPlace && [url startAccessingSecurityScopedResource];
-                                                       dest = uikit::copyInto(url, dir, url.lastPathComponent.length ? url.lastPathComponent : name);
+                                                       dest = ui::uikit::copyInto(url, dir, url.lastPathComponent.length ? url.lastPathComponent : name);
                                                        if (scoped) [url stopAccessingSecurityScopedResource];
                                                    } else {
                                                        ST_LOG_WARN("ui", "drop: loading an item failed: {}",
@@ -219,10 +219,10 @@ using namespace st::ui;
                                                }];
     }
     __weak UIView* canvas = self.canvas;
-    Window* owner = self.owner;
+    ui::Window* owner = self.owner;
     const NSUInteger asked = providers.count;
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{
-        uikit::deliver(canvas, owner, copied, at, asked);
+        ui::uikit::deliver(canvas, owner, copied, at, asked);
     });
 }
 @end
