@@ -222,15 +222,15 @@ jobs:
           SEED="$RUNNER_TEMP/electra-share"
           rm -rf "$SEED"; mkdir -p "$SEED"
           printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
-          DEMO="12000:sharecard;7000:presented;500:dismiss;1500:shot $PWD/out/screens/app-share-toast.png"
+          DEMO="12000:sharecard;8000:presented;0:shot $PWD/out/screens/app-share-toast.png;3000:dismiss"
           DEMO="$DEMO;1000:openurl https://example.com/"
           CONSOLE=build/ios-run-app/console.txt
           # The share sheet and Safari are UIKit, not the app's canvas: the simulator's own screenshots. Opening Safari puts
           # the app in the background, where it never ends by itself: it is stopped once Safari's screenshot is taken.
           ( sleep 5
             for i in $(seq 1 240); do
-              if grep -q 'touch demo: sharecard' "$CONSOLE" 2>/dev/null; then
-                sleep 4; xcrun simctl io booted screenshot out/screens/app-share-sheet.png >/dev/null 2>&1; break
+              if grep -q 'touch demo: presented' "$CONSOLE" 2>/dev/null; then
+                sleep 0.5; xcrun simctl io booted screenshot out/screens/app-share-sheet.png >/dev/null 2>&1; break
               fi
               sleep 0.5
             done
