@@ -2658,7 +2658,7 @@ void Shell::layout() {
     pageHost_->setRect({pageX, top, r.w - pageX - q, bottom - top});
     peekScrim_->setRect({sw, top, std::max(0.f, r.w - sw), bottom - top});
     peekScrim_->setVisible(narrow_ && !nowPlaying_ && (peek_ || railAnim_ < 0.999f));
-    peekScrim_->setAmount(narrow_ ? 1.f - railAnim_ : 0.f);
+    static_cast<PeekScrim*>(peekScrim_)->setAmount(narrow_ ? 1.f - railAnim_ : 0.f);
     if (railAnim_.running()) requestLayout();   // the scrim follows the width while it animates
 #else
     pageHost_->setRect({sw, top, r.w - sw - q, bottom - top});
