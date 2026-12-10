@@ -27,10 +27,17 @@ struct Port {
 enum class RouteReason { Unknown, NewDeviceAvailable, OldDeviceUnavailable, CategoryChange, Override, WakeFromSleep,
                          NoSuitableRoute, ConfigurationChange };
 
-// Category ".playback", mode default, no mixing, then setActive(YES). Idempotent and cheap after the first success;
+// Category ".playback" (".playAndRecord" while recording), mode default, no mixing, then setActive(YES). Idempotent and cheap after the first success;
 // registers the observers on the first call. Returns false (and logs why) when the system refused: the output then
-// still tries to open (miniaudio activates the session itself as well).
+// still tries to open (miniaudio leaves the session to this file).
 bool activate();
+
+// Recording (song recognition, recognize/Capture_ios.mm): on, the category is ".playAndRecord" (default to the speaker,
+// Bluetooth A2DP kept, so the player's output stays where it is); off, ".playback" again. The session stays active, a
+// media services reset puts back the current one, and the route observer sees the switch as a CategoryChange (the same
+// output). Returns false (and logs why) when the system refused. Any thread.
+bool setRecording(bool on);
+bool recording();
 
 // The outputs of the route now (empty before activate() or when none is connected).
 std::vector<Port> outputs();

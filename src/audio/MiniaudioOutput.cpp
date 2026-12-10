@@ -77,10 +77,13 @@ Context& context() {
         cfg.pulse.pApplicationName = "ShadeTube";
         cfg.alsa.useVerboseDeviceEnumeration = MA_FALSE;
 #if defined(ST_IOS) && ST_IOS
-        // miniaudio's default iOS category is PlayAndRecord (a microphone prompt for a player); "playback" is what
-        // this app is. P7 (AudioSession_ios.mm) owns the rest of the session: interruptions, routes, activation.
-        cfg.coreaudio.sessionCategory = ma_ios_session_category_playback;
-        session::activate();   // before the first stream: category playback, active, observers (AudioSession_ios)
+        // miniaudio's default iOS category is PlayAndRecord (a microphone prompt for a player). AudioSession_ios.mm owns
+        // the session: its category (playback, or playAndRecord while song recognition listens), activation,
+        // interruptions, routes; miniaudio leaves it alone.
+        cfg.coreaudio.sessionCategory = ma_ios_session_category_none;
+        cfg.coreaudio.noAudioSessionActivate = MA_TRUE;
+        cfg.coreaudio.noAudioSessionDeactivate = MA_TRUE;
+        session::activate();   // before the first stream: the category, active, observers (AudioSession_ios)
 #endif
         r->ok = ma_context_init(backends.data(), static_cast<ma_uint32>(backends.size()), &cfg, &r->ctx) == MA_SUCCESS;
         if (r->ok) ST_LOG_INFO("audio", "audio backend: {}", ma_get_backend_name(r->ctx.backend));

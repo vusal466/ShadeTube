@@ -376,6 +376,49 @@ jobs:
           test "$(grep -h 'sidebar peek open' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test "$(grep -h 'sidebar peek closed' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test -s "$S/8-peek.png"
+      - name: Microphone recognition (P10.4; the audio session switched to playAndRecord and back, a denied microphone)
+        if: always()
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          S="$PWD/out/screens/recognize"
+          mkdir -p "$S" out/logs
+          # Allowed: a song plays, the recognition dialog listens to the microphone for 12 s and closes. The session goes
+          # playAndRecord and back to playback; the runner's simulator may have no input (then capture reports it).
+          SEED="$RUNNER_TEMP/electra-mic"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          status=0
+          ST_SIM_PRIVACY="grant microphone" \
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_RECOGNIZE_DEMO="16000@open=mic;28000@close" \
+          SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="22000:shot $S/1-listening.png;9000:shot $S/2-closed.png" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
+            --play "Rick Astley - Never Gonna Give You Up" --screenshot 38000 "$S/3-end.png" \
+            2>&1 | tee out/logs/app-mic.txt || status=$?
+          mkdir -p out/logs/app-mic-logs
+          cp -R "$SEED"/logs/. out/logs/app-mic-logs/ 2>/dev/null || true
+          # Denied: the dialog says the permission is off and offers the Settings app.
+          SEED2="$RUNNER_TEMP/electra-mic-denied"
+          rm -rf "$SEED2"; mkdir -p "$SEED2"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED2/settings.json"
+          ST_SIM_PRIVACY="revoke microphone" \
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED2" SIMCTL_CHILD_SHADETUBE_RECOGNIZE_DEMO="12000@open=mic" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
+            --screenshot 18000 "$S/4-denied.png" \
+            2>&1 | tee out/logs/app-mic-denied.txt || status=$?
+          mkdir -p out/logs/app-mic-denied-logs
+          cp -R "$SEED2"/logs/. out/logs/app-mic-denied-logs/ 2>/dev/null || true
+          grep -h 'privacy\|audio session\|audio route\|recognize\|listening to\|capture\|microphone' out/logs/app-mic*.txt \
+            out/logs/app-mic-logs/* out/logs/app-mic-denied-logs/* 2>/dev/null | head -60 || true
+          test "$status" -eq 0
+          grep -qh 'listening to the microphone' out/logs/app-mic-logs/*
+          grep -qh 'audio session: recording on (playAndRecord)' out/logs/app-mic-logs/*
+          grep -qh 'audio session: recording off (playback)' out/logs/app-mic-logs/*
+          grep -qh 'the microphone is not allowed' out/logs/app-mic-denied-logs/*
+          ! grep -qh 'audio session: recording on' out/logs/app-mic-denied-logs/* || exit 1
+          test -s "$S/1-listening.png"
+          test -s "$S/4-denied.png"
+
       - name: Audio output test (null backend and Core Audio; run inside the simulator)
         if: always()
         run: |

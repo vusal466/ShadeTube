@@ -20,6 +20,7 @@ struct State {
     std::mutex mutex;
     bool observing = false;
     std::atomic<bool> active{false};
+    std::atomic<bool> recording{false};   // setRecording(): PlayAndRecord instead of Playback
     std::function<void(bool, bool)> onInterruption;
     std::function<void(RouteReason)> onRoute;
     std::function<void()> onReset;
@@ -57,10 +58,16 @@ RouteReason reasonOf(NSNumber* n) {
 bool configure() {
     AVAudioSession* s = [AVAudioSession sharedInstance];
     NSError* err = nil;
-    // Mode default, no options: this app does not mix with other apps' audio (a call or another player interrupts it,
-    // and ends the interruption with a resume hint).
-    if (![s setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeDefault options:0 error:&err]) {
-        ST_LOG_WARN(kTag, "audio session: category playback refused: {}", str(err.localizedDescription));
+    // Mode default, no mixing: this app does not mix with other apps' audio (a call or another player interrupts it,
+    // and ends the interruption with a resume hint). While recording (setRecording), PlayAndRecord with the output kept
+    // on the speaker / Bluetooth A2DP rather than the receiver / hands-free profile.
+    const bool rec = st().recording.load();
+    NSString* category = rec ? AVAudioSessionCategoryPlayAndRecord : AVAudioSessionCategoryPlayback;
+    const AVAudioSessionCategoryOptions options =
+        rec ? AVAudioSessionCategoryOptionDefaultToSpeaker | AVAudioSessionCategoryOptionAllowBluetoothA2DP : 0;
+    if (![s setCategory:category mode:AVAudioSessionModeDefault options:options error:&err]) {
+        ST_LOG_WARN(kTag, "audio session: category {} refused: {}", rec ? "playAndRecord" : "playback",
+                    str(err.localizedDescription));
         return false;
     }
     err = nil;
@@ -140,11 +147,42 @@ bool activate() {
     const bool ok = configure();
     if (ok) {
         const Format f = format();
-        ST_LOG_INFO(kTag, "audio session: playback, {:.0f} Hz, I/O buffer {:.1f} ms, {} ch, output {}", f.sampleRate, f.bufferMs,
-                    f.channels, describeRoute());
+        ST_LOG_INFO(kTag, "audio session: {}, {:.0f} Hz, I/O buffer {:.1f} ms, {} ch, output {}", d.recording.load() ? "playAndRecord" : "playback",
+                    f.sampleRate, f.bufferMs, f.channels, describeRoute());
     }
     return ok;
 }
+
+// The input of the current route ("MicrophoneBuiltIn:iPad Microphone"), "none" without one: for logs.
+static std::string describeInput() {
+    AVAudioSessionRouteDescription* r = [AVAudioSession sharedInstance].currentRoute;
+    std::string s;
+    for (AVAudioSessionPortDescription* p in r.inputs) {
+        if (!s.empty()) s += ", ";
+        s += str(p.portType) + ":" + str(p.portName);
+    }
+    return s.empty() ? std::string("none") : s;
+}
+
+bool setRecording(bool on) {
+    State& d = st();
+    observe();
+    static std::mutex switching;   // one switch at a time (the capture's thread, the session's thread)
+    std::lock_guard lock(switching);
+    if (d.recording.load() == on && d.active.load()) return true;
+    d.recording.store(on);
+    d.active.store(false);   // configure() again: the category, then active
+    const bool ok = configure();
+    ST_LOG_INFO(kTag, "audio session: recording {} ({}), input {}, output {}", on ? "on" : "off",
+                !ok ? "refused" : on ? "playAndRecord" : "playback", on ? describeInput() : std::string("-"), describeRoute());
+    if (!ok && on) {
+        d.recording.store(false);   // back to the player's category
+        configure();
+    }
+    return ok;
+}
+
+bool recording() { return st().recording.load(); }
 
 std::vector<Port> outputs() {
     std::vector<Port> out;

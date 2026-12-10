@@ -7,6 +7,7 @@
 # (packaging/ios/make-ipa.sh), installed with tools/ios/sim.sh and launched with its console attached: what the app
 # prints reaches this script's stdout. Fails when the launch fails or the app printed a line containing "FAILED"
 # (simctl does not reliably pass the app's exit status on, so the output counts too). Needs `sim.sh boot` first.
+# ST_SIM_PRIVACY="grant microphone; revoke photos": simctl privacy actions for the app, run after the install.
 set -eu
 # The launch's own status, not tee's (macOS's /bin/sh is bash).
 set -o pipefail
@@ -33,6 +34,13 @@ BUNDLE_ID=${ST_BUNDLE_ID:-az.electra.ipad}
 UDID=$("$HERE/sim.sh" boot)
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
 "$HERE/sim.sh" install "$APP"
+if [ -n "${ST_SIM_PRIVACY:-}" ]; then
+    echo "$ST_SIM_PRIVACY" | tr ';' '\n' | while read -r action service; do
+        [ -n "$action" ] || continue
+        xcrun simctl privacy "$UDID" "$action" "$service" "$BUNDLE_ID" >&2 || die "simctl privacy $action $service failed"
+        echo "run-app.sh: privacy $action $service" >&2
+    done
+fi
 
 OUT="$WORK/console.txt"
 status=0

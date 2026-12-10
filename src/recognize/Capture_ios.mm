@@ -10,10 +10,11 @@
 // recognition page offers the microphone only on iOS (P10).
 //
 // Audio session: recording needs the PlayAndRecord category (default to speaker, A2DP kept) while the capture device
-// is open; close() puts the Playback category back. TODO(P7/P10): route both through audio/AudioSession_ios.mm so the
-// interruption and route observers know about the switch.
+// is open; audio/AudioSession_ios.mm switches it (setRecording) so a media services reset or the player's first output
+// keeps it, and close() switches back to Playback. miniaudio's context leaves the session alone.
 #include "recognize/Capture.h"
 
+#include "audio/AudioSession_ios.h"
 #include "audio/Platform.h"
 #include "core/Log.h"
 #include "recognize/Signature.h"
@@ -62,6 +63,7 @@ struct Capture::Device {
     ma_device device{};
     bool contextOpen = false;
     bool open = false;
+    bool recording = false;   // setRecording(true) done
     std::atomic<bool> stopped{false};   // Core Audio stopped it (the route went away)
 
     ~Device() { close(); }
@@ -69,10 +71,11 @@ struct Capture::Device {
     ma_result start() {
         close();
         stopped = false;
+        if (!audio::session::setRecording(true)) return MA_INVALID_OPERATION;
+        recording = true;
         ma_context_config contextConfig = ma_context_config_init();
-        contextConfig.coreaudio.sessionCategory = ma_ios_session_category_play_and_record;
-        contextConfig.coreaudio.sessionCategoryOptions =
-            ma_ios_session_category_option_default_to_speaker | ma_ios_session_category_option_allow_bluetooth_a2dp;
+        contextConfig.coreaudio.sessionCategory = ma_ios_session_category_none;   // AudioSession_ios set it
+        contextConfig.coreaudio.noAudioSessionActivate = MA_TRUE;
         contextConfig.coreaudio.noAudioSessionDeactivate = MA_TRUE;   // the player's session stays active
         const ma_backend backends[] = {ma_backend_coreaudio};
         ma_result r = ma_context_init(backends, 1, &contextConfig, &context);
@@ -108,8 +111,10 @@ struct Capture::Device {
         if (contextOpen) {
             ma_context_uninit(&context);
             contextOpen = false;
-            // The player's category again (a failure only means the session was not ours to change).
-            [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:nil];
+        }
+        if (recording) {
+            recording = false;
+            audio::session::setRecording(false);   // the player's category again
         }
     }
 };
