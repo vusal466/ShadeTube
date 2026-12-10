@@ -6512,6 +6512,17 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   path now } per bookmark; a moved one is renamed in the list). A profile's first launch lists `Documents` ("On My iPad >
   Electra"; marker file `ios-documents-listed` in appData), and the scan leaves `Documents/Downloads` and
   `Documents/Exports` out (`LocalLibrary.cpp`, `iosSkipped`). Touch demo `localfiles`; CI step "Local files".
+- **Swipe gestures** (`TouchGestures_ios.mm`; `Touch_uikit.mm` mode `Swiping`): a one-finger pan that locks horizontal is
+  first offered to `Window::onTouchSwipe` (phase Begin / Move / End / Cancel, start and current point, `fromLeftEdge`
+  within 20 pt, the lift's velocity); taken, it never scrolls. From the left edge, while Now Playing is open or the router
+  can go back: a chevron disc follows the finger, armed (accent, light haptic) past 110 DIPs; the lift goes back past it
+  or on a flick (> 500 DIP/s, > 30 DIPs): Now Playing closes, else `Router::back`. On the sidebar of a wide window the
+  swipe drags its width like the edge (`Shell::dragSidebar`: the rail below 150, out of it past 160), a flick (400
+  DIP/s) collapses / expands, `saveSidebar` at the end. A narrow window (< 960, the forced rail) instead opens the
+  full sidebar over the page (`Shell::setSidebarPeek`: the page keeps the rail's offset, a `PeekScrim` dims it, the
+  sidebar is painted after the page with a shadow and hit first); a swipe to the left anywhere, a tap on the scrim, a
+  page shown (`router_->onShow`) or a rotation closes it. Other horizontal pans (shelves, sliders) are unchanged. CI
+  step "Swipe gestures" (13" and 820x1180).
 
 ## 4. Coding conventions
 
