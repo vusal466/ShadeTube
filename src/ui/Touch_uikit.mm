@@ -435,17 +435,21 @@ struct Impl {
         return taken;
     }
 
-    // DIP/s along the locked axis over the last kVelocityWindowMs of samples (0 when there are too few).
+    // DIP/s along the locked axis over the last kVelocityWindowMs of samples. When the window holds no time span (a
+    // late, stalled frame delivered the last move and the lift together) the sample just before it stands in: after a
+    // real pause that sample sits where the finger stopped, so the velocity is still 0.
     double velocity(double ms) const {
-        const Sample* first = nullptr;
-        for (const auto& x : samples)
-            if (x.ms >= ms - kVelocityWindowMs) {
-                first = &x;
+        if (samples.empty()) return 0;
+        size_t first = samples.size();
+        for (size_t i = 0; i < samples.size(); ++i)
+            if (samples[i].ms >= ms - kVelocityWindowMs) {
+                first = i;
                 break;
             }
-        if (!first || samples.empty()) return 0;
-        const double dt = samples.back().ms - first->ms;
-        return dt < 1 ? 0 : (samples.back().pos - first->pos) / dt * 1000.0;
+        if (first == samples.size()) return 0;
+        if (samples.back().ms - samples[first].ms < 1 && first > 0) --first;
+        const double dt = samples.back().ms - samples[first].ms;
+        return dt < 1 ? 0 : (samples.back().pos - samples[first].pos) / dt * 1000.0;
     }
 
     // ---- fling -----------------------------------------------------------------------------------------------------
