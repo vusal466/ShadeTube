@@ -332,6 +332,15 @@ public:
     void dragSidebar(float width);                // the edge dragged to `width`: resize, collapse below / expand above
     void resetSidebar();                          // double click on the edge: expanded, 240 DIPs; saved
     void saveSidebar();                           // end of a drag: width + state to Settings (when changed)
+#if defined(ST_IOS) && ST_IOS
+    // iPadOS gestures (TouchGestures_ios): a narrow window (portrait) keeps the rail; a swipe to the right on it opens
+    // the sidebar at its full width over the page ("peek", with a scrim), a swipe to the left, a tap on the scrim or a
+    // page change closes it. Wide windows have no peek (the swipe resizes / collapses the sidebar instead).
+    bool narrowLayout() const { return narrow_; }
+    void setSidebarPeek(bool on);
+    bool sidebarPeek() const { return peek_; }
+    ui::Widget* hitTest(gfx::Point pos) override;   // the peeking sidebar is over the page: it takes its taps first
+#endif
 
     TitleBar* titleBar() const { return titleBar_; }
     Sidebar* sidebar() const { return sidebar_; }
@@ -363,6 +372,11 @@ private:
     // iPadOS (P9.2): the window is narrower than kAutoRailBelow (the sidebar is the rail whatever the saved choice), and
     // narrower than kPanelOverlayBelow (the queue / friends / jam panel goes over the page instead of beside it).
     bool narrow_ = false, panelsOverlay_ = false;
+#if defined(ST_IOS) && ST_IOS
+    bool peek_ = false;
+    ui::Widget* peekScrim_ = nullptr;
+    bool peekOver() const { return narrow_ && !nowPlaying_ && railAnim_ < 0.999f; }   // peeking, or animating in / out
+#endif
 #endif
     bool nowPlaying_ = false, queueOpen_ = false, friendsOpen_ = false, connectMode_ = false;
     bool jamOpen_ = false;

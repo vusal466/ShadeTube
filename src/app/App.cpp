@@ -42,6 +42,7 @@
 #include "app/DownloadSync.h"
 #include "app/LocalFolders_ios.h"
 #include "app/TouchDemo_ios.h"
+#include "app/TouchGestures_ios.h"
 #include "audio/AudioSession_ios.h"
 #endif
 #if defined(__APPLE__) && !(defined(ST_IOS) && ST_IOS)
@@ -942,10 +943,16 @@ void App::showShell() {
     router_->onShow = [this](std::unique_ptr<Page> p) {
         // Going to a page (a link in Now Playing, the track menu, a shortcut) leaves Now Playing to show it.
         if (shell_->nowPlaying()) shell_->setNowPlaying(false);
+#if defined(ST_IOS) && ST_IOS
+        if (shell_->sidebarPeek()) shell_->setSidebarPeek(false);   // a page picked in the peeking sidebar: it closes
+#endif
         gfx::ImageCache::get().beginScope();   // covers of pages two steps back may expire (manageMemory)
         shell_->pageHost()->show(std::move(p));
     };
     router_->currentPage = [this]() -> Page* { return shell_ ? shell_->pageHost()->page() : nullptr; };
+#if defined(ST_IOS) && ST_IOS
+    gestures::install(*window_, *shell_);   // the back swipe, the sidebar swipes (TouchGestures_ios.mm)
+#endif
     router_->onChanged = [this] {
         if (shell_) shell_->sidebar()->syncActive();
     };

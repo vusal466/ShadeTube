@@ -328,6 +328,54 @@ jobs:
           if grep -q 'touch demo: localfiles folder .*00000000-0000' out/logs/app-local.txt; then echo 'the old container path was kept'; exit 1; fi
           grep -qh 'iPadOS folders: 2 listed (Documents added), 1 from an older container' out/logs/app-local-logs/*
           test -s out/screens/app-local.png
+      - name: Swipe gestures (back from the left edge; the sidebar collapsed / expanded, and opened over the page in portrait)
+        if: always()
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          S="$PWD/out/screens/swipe"
+          mkdir -p "$S" out/logs
+          # Wide (the 13" simulator, 1032 pt): two pages, an edge swipe back; the sidebar swiped into the rail and out of
+          # it; Now Playing closed by an edge swipe. Points are window DIPs; y 600 / 745 are empty parts of the sidebar.
+          SEED="$RUNNER_TEMP/electra-swipe"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          DEMO="14000:route search:Rick Astley;6000:route library;3000:shot $S/1-library.png"
+          DEMO="$DEMO;500:pan 4 600 420 600;2500:shot $S/2-back.png"
+          DEMO="$DEMO;500:pan 130 745 10 745;1500:shot $S/3-collapsed.png"
+          DEMO="$DEMO;500:pan 40 745 330 745;1500:shot $S/4-expanded.png"
+          DEMO="$DEMO;500:route nowplaying;3000:pan 4 600 420 600;2500:shot $S/5-nowplaying-closed.png"
+          status=0
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
+            --play "Rick Astley - Never Gonna Give You Up" --screenshot 40000 "$S/6-end.png" \
+            2>&1 | tee out/logs/app-swipe.txt || status=$?
+          mkdir -p out/logs/app-swipe-logs
+          cp -R "$SEED"/logs/. out/logs/app-swipe-logs/ 2>/dev/null || true
+          # Narrow (an 820 x 1180 box: iPad Air 11" portrait): the rail swiped open over the page, swiped closed, opened
+          # again and closed by a tap on the dimmed page.
+          SEED2="$RUNNER_TEMP/electra-swipe-narrow"
+          rm -rf "$SEED2"; mkdir -p "$SEED2"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED2/settings.json"
+          DEMO="14000:shot $S/7-rail.png;500:pan 30 745 300 745;1500:shot $S/8-peek.png"
+          DEMO="$DEMO;500:pan 600 745 200 745;1500:shot $S/9-peek-closed.png"
+          DEMO="$DEMO;500:pan 30 745 300 745;1500:tapw PeekScrim;1500:shot $S/10-peek-tapped.png"
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED2" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
+            --window-size 820x1180 --screenshot 28000 "$S/11-end.png" \
+            2>&1 | tee out/logs/app-swipe-narrow.txt || status=$?
+          mkdir -p out/logs/app-swipe-narrow-logs
+          cp -R "$SEED2"/logs/. out/logs/app-swipe-narrow-logs/ 2>/dev/null || true
+          grep -h 'touch demo: \(pan\|tapw\|route\)\|swipe\|sidebar peek' out/logs/app-swipe*.txt out/logs/app-swipe-logs/* \
+            out/logs/app-swipe-narrow-logs/* 2>/dev/null | head -40 || true
+          test "$status" -eq 0
+          grep -h 'swipe: back' out/logs/app-swipe-logs/* | grep -qv 'Now Playing'
+          grep -qh 'swipe: sidebar collapsed' out/logs/app-swipe-logs/*
+          grep -qh 'swipe: sidebar expanded' out/logs/app-swipe-logs/*
+          grep -qh 'swipe: back (Now Playing closed)' out/logs/app-swipe-logs/*
+          test "$(grep -h 'sidebar peek open' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
+          test "$(grep -h 'sidebar peek closed' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
+          test -s "$S/8-peek.png"
       - name: Audio output test (null backend and Core Audio; run inside the simulator)
         if: always()
         run: |

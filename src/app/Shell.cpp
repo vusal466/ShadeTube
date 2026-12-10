@@ -30,6 +30,9 @@
 #include "app/WinShell.h"
 #include "catalog/TrackKind.h"
 #include "core/I18n.h"
+#if defined(ST_IOS) && ST_IOS
+#include "core/Log.h"   // sidebar peek (iPadOS gestures)
+#endif
 #include "core/Settings.h"
 #include "core/Utf.h"
 #include "gfx/Icons.h"
@@ -2401,6 +2404,30 @@ private:
     float startX_ = 0, startW_ = 0;
 };
 
+#if defined(ST_IOS) && ST_IOS
+// The dim layer over the page while a narrow window's sidebar peeks (Shell::setSidebarPeek): a tap on it closes the peek.
+class PeekScrim : public ui::Widget {
+public:
+    explicit PeekScrim(Shell& shell) : shell_(shell) {}
+    void setAmount(float a) {
+        if (a == amount_) return;
+        amount_ = a;
+        invalidate();
+    }
+    void paint(Canvas& c) override {
+        if (amount_ > 0.001f) c.fillRect(rect(), colors().scrim.withAlpha(colors().scrim.a * amount_));
+    }
+    bool onMouseDown(const ui::MouseEvent& e) override {
+        if (e.button == ui::MouseButton::Left) shell_.setSidebarPeek(false);
+        return true;
+    }
+
+private:
+    Shell& shell_;
+    float amount_ = 0;
+};
+#endif
+
 float Shell::sidebarWidth() const { return sidebar_->rect().w; }
 
 void Shell::setSidebarCollapsed(bool on) {
@@ -2419,6 +2446,27 @@ void Shell::setSidebarCollapsed(bool on) {
 }
 
 void Shell::beginSidebarDrag() { sideDragFromW_ = sideW_; }
+
+#if defined(ST_IOS) && ST_IOS
+void Shell::setSidebarPeek(bool on) {
+    if (on && !narrow_) return;
+    if (on == peek_) return;
+    peek_ = on;
+    ST_LOG_INFO("ui", "sidebar peek {}", on ? "open" : "closed");
+    railAnim_.to(on ? 0.f : 1.f, ui::motion::medium, on ? ui::Ease::Decelerate : ui::Ease::Standard);
+    sidebar_->setCollapsed(!on);
+    requestLayout();
+    invalidate();
+}
+
+ui::Widget* Shell::hitTest(gfx::Point pos) {
+    if (peekOver() && visible() && rect().contains(pos) && sidebar_->visible()) {
+        const gfx::Point local{pos.x - rect().x, pos.y - rect().y};
+        if (ui::Widget* hit = sidebar_->hitTest(local)) return hit;
+    }
+    return ui::Widget::hitTest(pos);
+}
+#endif
 
 void Shell::dragSidebar(float width) {
     if (!sideCollapsed_ && width < kCollapseBelow) {
@@ -2468,6 +2516,10 @@ Shell::Shell() {
     queue_->setVisible(false);
     friends_ = add<FriendPanel>();
     friends_->setVisible(false);
+#if defined(ST_IOS) && ST_IOS
+    peekScrim_ = add<PeekScrim>(*this);
+    peekScrim_->setVisible(false);
+#endif
     jam_ = add<JamPanel>();
     jam_->setVisible(false);
     playerBar_ = add<PlayerBar>();
@@ -2586,6 +2638,7 @@ void Shell::layout() {
     // Narrow iPad windows (portrait, P9.2): the rail, and the side panel over the page. A rotation back restores both.
     if (const bool narrow = r.w < kAutoRailBelow; narrow != narrow_) {
         narrow_ = narrow;
+        peek_ = false;   // a rotation closes a peeking sidebar
         const bool rail = sideCollapsed_ || narrow;
         railAnim_.to(rail ? 1.f : 0.f, ui::motion::medium, ui::Ease::Standard);
         sidebar_->setCollapsed(rail);
@@ -2599,7 +2652,17 @@ void Shell::layout() {
     const float sw = std::round(ui::lerp(std::min(sideW_, sideMaxW_), kRailW, rail));
     sidebar_->setRailProgress(rail);
     sidebar_->setRect({0, top, sw, bottom - top});
+#if defined(ST_IOS) && ST_IOS
+    // A narrow window: the page stays beside the rail; a peeking sidebar goes over it (painted after it, see paint()).
+    const float pageX = narrow_ ? std::min(sw, kRailW) : sw;
+    pageHost_->setRect({pageX, top, r.w - pageX - q, bottom - top});
+    peekScrim_->setRect({sw, top, std::max(0.f, r.w - sw), bottom - top});
+    peekScrim_->setVisible(narrow_ && !nowPlaying_ && (peek_ || railAnim_ < 0.999f));
+    peekScrim_->setAmount(narrow_ ? 1.f - railAnim_ : 0.f);
+    if (railAnim_.running()) requestLayout();   // the scrim follows the width while it animates
+#else
     pageHost_->setRect({sw, top, r.w - sw - q, bottom - top});
+#endif
     edge_->setRect({sw - 3, top, 6, bottom - top});
     queue_->setRect({r.w - metrics::queueW, top, metrics::queueW, bottom - top});
     queue_->setVisible(queue);
@@ -2683,6 +2746,14 @@ void Shell::paint(Canvas& c) {
             t > 0.999f)
             continue;
 #if defined(ST_IOS) && ST_IOS
+        if (peekOver() && child.get() == sidebar_) continue;   // painted over the page, below
+        if (peekOver() && child.get() == pageHost_) {
+            child->paint(c);
+            c.shadow(sidebar_->rect(), 0, 24, 0, colors().shadowCard);
+            c.fillSurface(sidebar_->rect());
+            sidebar_->paint(c);
+            continue;
+        }
         if (panelsOverlay_ && (child.get() == queue_ || child.get() == friends_ || child.get() == jam_)) {
             c.shadow(child->rect(), 0, 24, 0, colors().shadowCard);   // over the page (narrow iPad): opaque, a shadow
             c.fillSurface(child->rect());

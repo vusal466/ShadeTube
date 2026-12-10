@@ -9,6 +9,8 @@
 //                         (or an ancestor) may keep it (Widget::onTouchHold: a song row, a queue row): the moves that
 //                         follow are a mouse drag and the lift a release, a light haptic marks it; else a right click.
 //   two-finger tap        a right click at the centroid. Pinch and two-finger pans are ignored.
+//   horizontal swipe      a pan that locks horizontal is first offered to Window::onTouchSwipe (the back swipe from the
+//                         left edge, the sidebar dragged narrower / wider); taken, it is reported there and scrolls nothing.
 //   indirect pointer      a mouse / trackpad click (UITouch.type): Left / Right by UIEvent.buttonMask, never pans; hover
 //                         (UIHoverGestureRecognizer) and trackpad / wheel scrolling (UIPanGestureRecognizer in scroll mode).
 //
@@ -53,6 +55,7 @@ namespace {
 
 constexpr double kPxPerNotch = 60;          // trackpad scrolling in wheel notches (Window_gtk.cpp)
 constexpr float kSlopPt = 10;                // movement that ends a tap / a long press (view points)
+constexpr float kEdgePt = 20;                // a swipe that starts this close to the left side is an edge swipe
 constexpr double kLongPressMs = 450;         // press and hold -> context menu
 constexpr double kTwoFingerTapMs = 500;      // both fingers up within this of the first finger's touch
 constexpr double kVelocityWindowMs = 100;    // pan samples that make the fling velocity
@@ -97,6 +100,7 @@ enum class Mode {
     Pressed,    // one finger down on its press, undecided (tap / long press / drag / pan)
     Dragging,   // the pressed widget (or an ancestor) has touchDrag: moves go on as pointer moves
     Panning,    // scrolling: the press is cancelled, the finger moves content
+    Swiping,    // a horizontal pan Window::onTouchSwipe took: moves and the lift are reported there
     Hold,       // the window's own press and hold took the gesture (song preview): moves and the lift go on as usual
     Held,       // a widget kept the long press (Widget::onTouchHold): moves and the lift go on as a mouse drag's
     Two,        // two fingers down, no movement yet: a two-finger tap if both lift quickly
@@ -297,6 +301,7 @@ struct Impl {
             panLast = p;
             samples.clear();
             samples.push_back({ms, axisPos(p)});
+            if (horizontal && offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f)) mode = Mode::Swiping;
             break;
         }
         case Mode::Dragging:
@@ -306,6 +311,12 @@ struct Impl {
             break;
         case Mode::Panning:
             if (primary) pan(p, ms);
+            break;
+        case Mode::Swiping:
+            if (!primary) break;
+            samples.push_back({ms, p.x});
+            while (samples.size() > 2 && samples.front().ms < ms - 300) samples.erase(samples.begin());
+            offerSwipe(Window::TouchSwipe::Phase::Move, f->start, p, 0.f);
             break;
         case Mode::Two:
             if (dist(f->start, p) > slop()) mode = Mode::Done;   // a pinch / two-finger pan: ignored
@@ -373,6 +384,13 @@ struct Impl {
             }
             mode = Mode::Done;
             break;
+        case Mode::Swiping:
+            if (!primary) break;
+            samples.push_back({ms, p.x});
+            offerSwipe(cancelled ? Window::TouchSwipe::Phase::Cancel : Window::TouchSwipe::Phase::End, f->start, p,
+                       static_cast<float>(velocity(ms)));
+            mode = Mode::Done;
+            break;
         case Mode::Two: {
             // The first of the two fingers to lift ends the gesture: a quick tap = right click at the centroid.
             Point c{0, 0};
@@ -398,6 +416,35 @@ struct Impl {
                 Access::pointerLeave(win);   // a finger leaves no hover behind
             }
         }
+    }
+
+    // ---- swipe -----------------------------------------------------------------------------------------------------
+    // Window::onTouchSwipe; false when nobody listens or it was not taken (Begin).
+    bool offerSwipe(Window::TouchSwipe::Phase phase, Point start, Point at, float velocityX) {
+        if (!win.onTouchSwipe) return false;
+        Window::TouchSwipe s;
+        s.phase = phase;
+        s.start = start;
+        s.at = at;
+        s.velocityX = velocityX;
+        s.fromLeftEdge = start.x <= kEdgePt / zoom();
+        bool taken = false;
+        guarded("swipe", [&] { taken = win.onTouchSwipe(s); });
+        Access::requestFrame(win);
+        return taken;
+    }
+
+    // DIP/s along the locked axis over the last kVelocityWindowMs of samples (0 when there are too few).
+    double velocity(double ms) const {
+        const Sample* first = nullptr;
+        for (const auto& x : samples)
+            if (x.ms >= ms - kVelocityWindowMs) {
+                first = &x;
+                break;
+            }
+        if (!first || samples.empty()) return 0;
+        const double dt = samples.back().ms - first->ms;
+        return dt < 1 ? 0 : (samples.back().pos - first->pos) / dt * 1000.0;
     }
 
     // ---- fling -----------------------------------------------------------------------------------------------------

@@ -1,0 +1,200 @@
+// iPadOS swipe gestures (TouchGestures_ios.h), on Window::onTouchSwipe (uikit::TouchController offers every one-finger
+// pan that turns out horizontal before it scrolls anything):
+//
+//   back       a swipe to the right that starts at the window's left edge (20 pt): a chevron in a disc follows the finger
+//              (BackHint); past kBackDistance (a light haptic marks it) or flicked, the lift goes back: Now Playing
+//              closes, else the router's Back. A short / slow swipe changes nothing.
+//   sidebar    wide window: a swipe on the sidebar resizes it under the finger like its edge (Shell::dragSidebar: narrower
+//              than 150 DIPs snaps into the rail, from the rail past 160 DIPs it expands); a flick to the left collapses,
+//              to the right expands. Narrow window (portrait): the rail stays; a swipe to the right on it opens the full
+//              sidebar over the page (Shell::setSidebarPeek), a swipe to the left (anywhere) closes it.
+//
+// Every other horizontal pan (a shelf of cards, a slider: those take their own touchDrag) is left to scroll as before.
+#if defined(ST_IOS) && ST_IOS
+#include "app/TouchGestures_ios.h"
+
+#include "app/AppContext.h"
+#include "app/Router.h"
+#include "app/Shell.h"
+#include "core/Log.h"
+#include "gfx/Canvas.h"
+#include "gfx/Theme.h"
+#include "ui/Anim.h"
+#include "ui/Widget.h"
+#include "ui/Window.h"
+
+#import <UIKit/UIKit.h>
+
+#include <algorithm>
+
+namespace st::app::gestures {
+
+namespace {
+
+using gfx::Canvas;
+using gfx::colors;
+using gfx::Point;
+using gfx::Rect;
+using Phase = ui::Window::TouchSwipe::Phase;
+
+constexpr float kBackDistance = 110;   // DIPs of travel that commit the back swipe
+constexpr float kBackFlick = 500;      // DIP/s: a quick flick commits a shorter one (past kBackMinFlick)
+constexpr float kBackMinFlick = 30;
+constexpr float kSideFlick = 400;      // DIP/s: a flick collapses / expands the sidebar
+constexpr float kPeekDistance = 40;    // DIPs that open / close the peeking sidebar
+
+// The back swipe's feedback: a disc with a chevron sliding in from the left edge at the finger's height; it turns to the
+// accent once the lift would go back.
+class BackHint : public ui::Widget {
+public:
+    BackHint() {
+        hitTestVisible = false;
+        setVisible(false);
+    }
+    void track(float progress, float y) {
+        progress_ = std::clamp(progress, 0.f, 1.2f);
+        y_ = y;
+        if (!visible()) setVisible(true);
+        invalidate();
+    }
+    void hide() {
+        if (!visible()) return;
+        setVisible(false);
+        invalidate();
+    }
+    void paint(Canvas& c) override {
+        const float p = std::min(progress_, 1.f);
+        const float eased = 1.f - (1.f - p) * (1.f - p);
+        const float r = 22;
+        const Point center{rect().x - r + (r + 18) * eased + 8 * std::max(0.f, progress_ - 1.f), y_};
+        const bool armed = progress_ >= 1.f;
+        const float a = std::min(1.f, p * 1.6f);
+        c.shadow({center.x - r, center.y - r, 2 * r, 2 * r}, r, 16, 4, colors().shadowCard.withAlpha(colors().shadowCard.a * a));
+        c.fillCircle(center, r, (armed ? gfx::accent().base : colors().bgElevated).withAlpha(a));
+        const gfx::Color ink = armed ? gfx::accent().onAccent : colors().fgPrimary;
+        c.icon("chevron-left", {center.x - 10, center.y - 10, 20, 20}, ink.withAlpha(a));
+    }
+
+private:
+    float progress_ = 0, y_ = 0;
+};
+
+enum class Kind { None, Back, Resize, Peek };
+
+struct State {
+    Shell* shell = nullptr;
+    BackHint* hint = nullptr;
+    Kind kind = Kind::None;
+    float startW = 0;
+    bool armed = false;
+};
+
+State& state() {
+    static State s;
+    return s;
+}
+
+void haptic() {
+    UIImpactFeedbackGenerator* h = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    [h impactOccurred];
+}
+
+bool canGoBack(Shell& sh) { return sh.nowPlaying() || (ctx().router && ctx().router->canBack()); }
+
+void goBack(Shell& sh) {
+    if (sh.nowPlaying()) {
+        ST_LOG_INFO("ui", "swipe: back (Now Playing closed)");
+        sh.setNowPlaying(false);
+    } else if (ctx().router && ctx().router->canBack()) {
+        ST_LOG_INFO("ui", "swipe: back");
+        ctx().router->back();
+    }
+}
+
+bool onSwipe(const ui::Window::TouchSwipe& s) {
+    auto& g = state();
+    if (!g.shell) return false;
+    Shell& sh = *g.shell;
+    const float dx = s.at.x - s.start.x;
+    switch (s.phase) {
+    case Phase::Begin: {
+        g.kind = Kind::None;
+        if (sh.connectMode()) return false;
+        if (sh.sidebarPeek()) {   // the open peek: a swipe to the left anywhere closes it
+            if (dx >= 0) return false;
+            g.kind = Kind::Peek;
+            return true;
+        }
+        if (s.fromLeftEdge && dx > 0 && canGoBack(sh)) {
+            g.kind = Kind::Back;
+            g.armed = false;
+            g.hint->setRect(sh.rect());
+            g.hint->track(0, s.at.y);
+            return true;
+        }
+        const bool onSidebar = !sh.nowPlaying() && sh.sidebar()->visible() && sh.sidebar()->rect().contains(s.start);
+        if (!onSidebar) return false;
+        if (sh.narrowLayout()) {
+            if (dx <= 0) return false;
+            g.kind = Kind::Peek;
+            return true;
+        }
+        g.kind = Kind::Resize;
+        g.startW = sh.sidebarWidth();
+        sh.beginSidebarDrag();
+        return true;
+    }
+    case Phase::Move:
+        if (g.kind == Kind::Back) {
+            const float progress = std::max(0.f, dx) / kBackDistance;
+            if ((progress >= 1.f) != g.armed) {
+                g.armed = progress >= 1.f;
+                if (g.armed) haptic();
+            }
+            g.hint->track(progress, s.at.y);
+        } else if (g.kind == Kind::Resize) {
+            sh.dragSidebar(g.startW + dx);
+        }
+        return true;
+    case Phase::End:
+    case Phase::Cancel: {
+        const bool end = s.phase == Phase::End;
+        switch (g.kind) {
+        case Kind::Back:
+            g.hint->hide();
+            if (end && (dx >= kBackDistance || (s.velocityX > kBackFlick && dx > kBackMinFlick))) goBack(sh);
+            break;
+        case Kind::Resize:
+            if (end && s.velocityX < -kSideFlick && !sh.sidebarCollapsed()) sh.setSidebarCollapsed(true);
+            else if (end && s.velocityX > kSideFlick && sh.sidebarCollapsed()) sh.setSidebarCollapsed(false);
+            sh.saveSidebar();
+            ST_LOG_INFO("ui", "swipe: sidebar {} ({:.0f} DIPs)", sh.sidebarCollapsed() ? "collapsed" : "expanded",
+                        g.startW + dx);
+            break;
+        case Kind::Peek:
+            if (end && !sh.sidebarPeek() && (dx > kPeekDistance || s.velocityX > kSideFlick)) {
+                sh.setSidebarPeek(true);   // Shell logs it
+            } else if (end && sh.sidebarPeek() && (dx < -kPeekDistance || s.velocityX < -kSideFlick)) {
+                sh.setSidebarPeek(false);
+            }
+            break;
+        case Kind::None: break;
+        }
+        g.kind = Kind::None;
+        return true;
+    }
+    }
+    return false;
+}
+
+} // namespace
+
+void install(ui::Window& window, Shell& shell) {
+    auto& g = state();
+    g.shell = &shell;
+    g.hint = shell.add<BackHint>();   // the last child: painted over everything else of the shell
+    window.onTouchSwipe = [](const ui::Window::TouchSwipe& s) { return onSwipe(s); };
+}
+
+} // namespace st::app::gestures
+#endif

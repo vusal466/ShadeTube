@@ -212,6 +212,18 @@ public:
     std::function<void()> onInsetsChanged;
     // The status bar / the home indicator while this window is the one the user sees (Now Playing full screen).
     bool prefersHomeIndicatorHidden = false;
+    // A one-finger horizontal swipe (uikit::TouchController): offered once, when a pan that no touchDrag widget took
+    // turns out horizontal, before it scrolls anything. Returning true at Begin takes the gesture: its moves and its end
+    // (or cancel) come here and nothing scrolls. Returning false lets it scroll as before.
+    struct TouchSwipe {
+        enum class Phase { Begin, Move, End, Cancel };
+        Phase phase = Phase::Begin;
+        Point start;                 // window DIPs, where the finger went down
+        Point at;                    // where it is now
+        float velocityX = 0;         // DIP/s over the last ~100 ms (End only; + = to the right)
+        bool fromLeftEdge = false;   // it went down within 20 pt of the window's left side (the back swipe's edge)
+    };
+    std::function<bool(const TouchSwipe&)> onTouchSwipe;
 #endif
 
     // Focus
