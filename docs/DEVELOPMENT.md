@@ -6531,6 +6531,15 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   the compact card minimum (140) below 900 DIPs, so a portrait 11" shows four cards. The compact player bar (< 900)
   moves the seek and transport column (260..340 wide) to the right, before the utilities, so the title has room.
   Size-matrix screenshots `8-nowplaying.png` and `1-home.png` per size.
+- **Song recognition** (`recognize/Capture_ios.mm`, P10.4): the microphone only (the system's sound can't be captured;
+  the dialog hides that choice and keeps the source on the microphone), miniaudio's Core Audio capture at 16 kHz mono,
+  the permission through `AVAudioApplication` (asked on the session's thread, a minute for the answer; denied =
+  AccessDenied, the dialog offers `app-settings:`). The audio session belongs to `audio/AudioSession_ios.mm`:
+  `setRecording(true)` switches it to playAndRecord (DefaultToSpeaker, AllowBluetoothA2DP) before the capture opens and
+  `setRecording(false)` back to playback when it closes; a media services reset restores the current one, and
+  miniaudio's contexts (output and capture) neither set the category nor (de)activate the session. The route observer
+  ignores the CategoryChange, so playback goes on. CI step "Microphone recognition" (`run-app.sh` `ST_SIM_PRIVACY`
+  grants / revokes the microphone).
 
 ## 4. Coding conventions
 
