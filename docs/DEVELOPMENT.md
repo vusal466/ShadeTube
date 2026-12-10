@@ -6523,6 +6523,14 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   sidebar is painted after the page with a shadow and hit first); a swipe to the left anywhere, a tap on the scrim, a
   page shown (`router_->onShow`) or a rotation closes it. Other horizontal pans (shelves, sliders) are unchanged. CI
   step "Swipe gestures" (13" and 820x1180).
+- **Portrait layouts** (`NowPlaying.cpp`, `HomeWidgets.cpp`, `Shell.cpp` `PlayerBar::layout`, all `#if ST_IOS`): Now
+  Playing is `stacked_` when the page is taller than 1.15 x its width, at least 760 tall and 600 wide: the cover (36 % of
+  the height, 200..560) is centred on top, the title (24..34 pt), artist, meta, seek, transport and utilities follow in a
+  centred block (the cover's width, at least 420), and the tabs fill the rest (centred, at most 760 wide); `wide_` is
+  off there, the centred transport and utilities follow `stacked_` too. Landscape keeps the two columns. Home shelves use
+  the compact card minimum (140) below 900 DIPs, so a portrait 11" shows four cards. The compact player bar (< 900)
+  moves the seek and transport column (260..340 wide) to the right, before the utilities, so the title has room.
+  Size-matrix screenshots `8-nowplaying.png` and `1-home.png` per size.
 
 ## 4. Coding conventions
 
