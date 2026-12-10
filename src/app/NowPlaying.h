@@ -52,6 +52,9 @@ public:
     // The view spans the whole window, its backdrop behind the title bar too: the top `inset` DIPs are the title bar's
     // (painted over the view by the Shell, hit-tested through it).
     void setTopInset(float inset);
+#if defined(ST_IOS) && ST_IOS
+    gfx::Rect tabsRect() const { return columnRect_; }   // the Lyrics / Queue / About column (it scrolls vertically)
+#endif
 
     void layout() override;
     Widget* hitTest(gfx::Point pos) override;

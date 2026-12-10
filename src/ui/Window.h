@@ -221,6 +221,8 @@ public:
         Point start;                 // window DIPs, where the finger went down
         Point at;                    // where it is now
         float velocityX = 0;         // DIP/s over the last ~100 ms (End only; + = to the right)
+        float velocityY = 0;         // the same for a vertical swipe (+ = down)
+        bool vertical = false;       // the pan locked vertical (else horizontal)
         bool fromLeftEdge = false;   // it went down within 20 pt of the window's left side (the back swipe's edge)
     };
     std::function<bool(const TouchSwipe&)> onTouchSwipe;

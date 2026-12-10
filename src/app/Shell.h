@@ -340,6 +340,13 @@ public:
     void setSidebarPeek(bool on);
     bool sidebarPeek() const { return peek_; }
     ui::Widget* hitTest(gfx::Point pos) override;   // the peeking sidebar is over the page: it takes its taps first
+    // Now Playing is a sheet on iPadOS: it slides up out of the player bar and back down into it (opening and closing
+    // alike), and a vertical swipe moves it under the finger: up on the player bar, down on the view outside its tabs'
+    // column. `openness` 0 = closed (below the window), 1 = open. endNowPlayingDrag settles from where it was left.
+    void beginNowPlayingDrag();
+    void dragNowPlaying(float openness);
+    void endNowPlayingDrag(bool open);
+    bool nowPlayingDragging() const { return npDragging_; }
 #endif
 
     TitleBar* titleBar() const { return titleBar_; }
@@ -382,6 +389,13 @@ private:
     bool jamOpen_ = false;
     bool npActive_ = false;   // Now Playing holds its resources (activate() ran, deactivate() not yet)
     ui::Anim npAnim_;
+#if defined(ST_IOS) && ST_IOS
+    bool npDragging_ = false;   // a vertical swipe holds the sheet (beginNowPlayingDrag .. endNowPlayingDrag)
+    bool npTitle_ = false;      // the title bar is in its Now Playing mode (until the sheet has gone down)
+    bool npMoving() const { return npAnim_.running() || npDragging_; }
+#else
+    bool npMoving() const { return npAnim_.running(); }
+#endif
     // The side panels (queue, friend activity, "Birlikte dinle") open and close with the overlay family's motion: the
     // page takes its new width at once, the panel fades in sliding 16 DIP from the right (motion::medium, decelerate)
     // and a closed one fades out drifting 8 DIP right over the page (140 ms, accelerate); none with Hareketi azalt or

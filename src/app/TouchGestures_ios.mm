@@ -8,12 +8,17 @@
 //              than 150 DIPs snaps into the rail, from the rail past 160 DIPs it expands); a flick to the left collapses,
 //              to the right expands. Narrow window (portrait): the rail stays; a swipe to the right on it opens the full
 //              sidebar over the page (Shell::setSidebarPeek), a swipe to the left (anywhere) closes it.
+//   player     vertical: a swipe up on the player bar pulls Now Playing up out of it (the sheet follows the finger); a
+//              swipe down on Now Playing, outside its tabs' column (lyrics / queue / about scroll there), pulls it back
+//              down into the bar. Past kSheetCommit of the window's height or flicked (kSheetFlick) it settles that way,
+//              else it goes back.
 //
-// Every other horizontal pan (a shelf of cards, a slider: those take their own touchDrag) is left to scroll as before.
+// Every other pan (a shelf of cards, a page scrolling, a slider: those take their own touchDrag) is left as before.
 #if defined(ST_IOS) && ST_IOS
 #include "app/TouchGestures_ios.h"
 
 #include "app/AppContext.h"
+#include "app/NowPlaying.h"
 #include "app/Router.h"
 #include "app/Shell.h"
 #include "core/Log.h"
@@ -42,6 +47,8 @@ constexpr float kBackFlick = 500;      // DIP/s: a quick flick commits a shorter
 constexpr float kBackMinFlick = 30;
 constexpr float kSideFlick = 400;      // DIP/s: a flick collapses / expands the sidebar
 constexpr float kPeekDistance = 40;    // DIPs that open / close the peeking sidebar
+constexpr float kSheetCommit = 0.3f;   // of the window's height: a Now Playing swipe past it opens / closes
+constexpr float kSheetFlick = 700;     // DIP/s: a flick that way settles it whatever the distance
 
 // The back swipe's feedback: a disc with a chevron sliding in from the left edge at the finger's height; it turns to the
 // accent once the lift would go back.
@@ -79,13 +86,14 @@ private:
     float progress_ = 0, y_ = 0;
 };
 
-enum class Kind { None, Back, Resize, Peek };
+enum class Kind { None, Back, Resize, Peek, SheetUp, SheetDown };
 
 struct State {
     Shell* shell = nullptr;
     BackHint* hint = nullptr;
     Kind kind = Kind::None;
     float startW = 0;
+    float sheetH = 1;   // the window's height when a Now Playing swipe began
     bool armed = false;
 };
 
@@ -111,11 +119,36 @@ void goBack(Shell& sh) {
     }
 }
 
+bool hasTrack() { return ctx().player && ctx().player->current(); }
+
+// A vertical swipe: Now Playing pulled up out of the player bar, or down into it.
+bool beginSheet(const ui::Window::TouchSwipe& s, Shell& sh) {
+    auto& g = state();
+    const float dy = s.at.y - s.start.y;
+    if (sh.sidebarPeek()) return false;
+    if (sh.nowPlaying()) {
+        if (dy <= 0 || sh.nowPlayingView()->tabsRect().contains(s.start)) return false;
+        g.kind = Kind::SheetDown;
+    } else {
+        if (dy >= 0 || !hasTrack() || !sh.playerBar()->visible() || !sh.playerBar()->rect().contains(s.start)) return false;
+        g.kind = Kind::SheetUp;
+    }
+    g.sheetH = std::max(1.f, sh.rect().h);
+    sh.beginNowPlayingDrag();
+    return true;
+}
+
 bool onSwipe(const ui::Window::TouchSwipe& s) {
     auto& g = state();
     if (!g.shell) return false;
     Shell& sh = *g.shell;
     const float dx = s.at.x - s.start.x;
+    const float dy = s.at.y - s.start.y;
+    if (s.phase == Phase::Begin && s.vertical) {
+        g.kind = Kind::None;
+        if (sh.connectMode()) return false;
+        return beginSheet(s, sh);
+    }
     switch (s.phase) {
     case Phase::Begin: {
         g.kind = Kind::None;
@@ -154,6 +187,10 @@ bool onSwipe(const ui::Window::TouchSwipe& s) {
             g.hint->track(progress, s.at.y);
         } else if (g.kind == Kind::Resize) {
             sh.dragSidebar(g.startW + dx);
+        } else if (g.kind == Kind::SheetUp) {
+            sh.dragNowPlaying(-dy / g.sheetH);
+        } else if (g.kind == Kind::SheetDown) {
+            sh.dragNowPlaying(1.f - dy / g.sheetH);
         }
         return true;
     case Phase::End:
@@ -178,6 +215,19 @@ bool onSwipe(const ui::Window::TouchSwipe& s) {
                 sh.setSidebarPeek(false);
             }
             break;
+        case Kind::SheetUp: {
+            const bool open = end && hasTrack() && (-dy > kSheetCommit * g.sheetH || s.velocityY < -kSheetFlick) &&
+                              s.velocityY < kSheetFlick;
+            sh.endNowPlayingDrag(open);
+            ST_LOG_INFO("ui", "swipe: Now Playing {} ({:.0f} DIPs up)", open ? "opened" : "stays closed", -dy);
+            break;
+        }
+        case Kind::SheetDown: {
+            const bool close = end && (dy > kSheetCommit * g.sheetH || s.velocityY > kSheetFlick) && s.velocityY > -kSheetFlick;
+            sh.endNowPlayingDrag(!close);
+            ST_LOG_INFO("ui", "swipe: Now Playing {} ({:.0f} DIPs down)", close ? "closed" : "stays open", dy);
+            break;
+        }
         case Kind::None: break;
         }
         g.kind = Kind::None;

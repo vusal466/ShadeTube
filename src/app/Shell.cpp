@@ -2568,7 +2568,15 @@ void Shell::setNowPlaying(bool on) {
     nowPlaying_ = on;
     npAnim_.to(on ? 1.f : 0.f, ui::motion::slow, ui::Ease::Decelerate);
     nowPlayingView_->setVisible(true);
+#if defined(ST_IOS) && ST_IOS
+    // The title bar rides on the sheet: its Now Playing header goes down with it (paint() switches it back after).
+    if (on) {
+        npTitle_ = true;
+        titleBar_->setNowPlayingMode(true);
+    }
+#else
     titleBar_->setNowPlayingMode(on);
+#endif
     playerBar_->setNowPlayingMode(on);
     if (on && !npActive_) {
         npActive_ = true;
@@ -2577,6 +2585,43 @@ void Shell::setNowPlaying(bool on) {
     requestLayout();
     invalidate();
 }
+
+#if defined(ST_IOS) && ST_IOS
+void Shell::beginNowPlayingDrag() {
+    npDragging_ = true;
+    npAnim_.snap(npAnim_.value());   // a sheet still settling is caught where it is
+    if (!npTitle_) {
+        npTitle_ = true;
+        titleBar_->setNowPlayingMode(true);
+    }
+    nowPlayingView_->setVisible(true);
+    if (!npActive_) {
+        npActive_ = true;
+        nowPlayingView_->activate();
+    }
+    requestLayout();
+    invalidate();
+}
+
+void Shell::dragNowPlaying(float openness) {
+    npAnim_.snap(std::clamp(openness, 0.f, 1.f));
+    requestLayout();
+    invalidate();
+}
+
+void Shell::endNowPlayingDrag(bool open) {
+    npDragging_ = false;
+    if (open != nowPlaying_) {
+        nowPlaying_ = open;
+        playerBar_->setNowPlayingMode(open);
+    }
+    // The rest of the way at the sheet's speed: a short distance takes a short time.
+    const float left = std::abs((open ? 1.f : 0.f) - npAnim_.value());
+    npAnim_.to(open ? 1.f : 0.f, std::max(120.0, ui::motion::slow * left), ui::Ease::Decelerate);
+    requestLayout();
+    invalidate();
+}
+#endif
 
 void Shell::setQueueOpen(bool on) {
     queueOpen_ = on;
@@ -2639,7 +2684,7 @@ void Shell::layout() {
     }
     connect_->setVisible(false);
     // Connect mode hid it (logout -> login again); Now Playing covers it once it is fully open.
-    playerBar_->setVisible(!nowPlaying_ || npAnim_.running());
+    playerBar_->setVisible(!nowPlaying_ || npMoving());
     playerBar_->setRect({0, bottom, r.w, metrics::playerBarH});
     // Right side: the queue, the friend activity (Spotify only) or "Birlikte dinle", one at a time.
     const bool jam = jamOpen_ && !nowPlaying_;
@@ -2691,7 +2736,7 @@ void Shell::layout() {
     // them) or comes back from it.
     if (ui::Widget* shown = jam ? static_cast<ui::Widget*>(jam_) : friends ? static_cast<ui::Widget*>(friends_) : queue ? static_cast<ui::Widget*>(queue_) : nullptr;
         shown != sideShown_) {
-        const bool np = nowPlaying_ || npAnim_.running();
+        const bool np = nowPlaying_ || npMoving();
         if (shown) {
             sideLeaving_ = nullptr;   // a panel replacing another one covers it
             sideIn_.snap(np ? 1.f : 0.f);
@@ -2706,7 +2751,7 @@ void Shell::layout() {
     }
     nowPlayingView_->setTopInset(top);   // its backdrop runs behind the title bar (painted over it, see paint())
     nowPlayingView_->setRect({0, 0, r.w, r.h});
-    nowPlayingView_->setVisible(nowPlaying_ || npAnim_.running());
+    nowPlayingView_->setVisible(nowPlaying_ || npMoving());
     sidebar_->setVisible(!nowPlaying_);
     pageHost_->setVisible(!nowPlaying_);
     edge_->setVisible(!nowPlaying_);
@@ -2722,7 +2767,7 @@ void Shell::paint(Canvas& c) {
     if (railAnim_.running()) requestLayout();   // the sidebar collapsing / expanding: lay out the next frame too
     // Now Playing cross-fade: the regular layout fades out underneath while it opens.
     const float t = npAnim_;
-    if (npAnim_.running()) {
+    if (npMoving()) {
         requestLayout();
         sidebar_->setVisible(true);
         pageHost_->setVisible(true);
@@ -2742,6 +2787,18 @@ void Shell::paint(Canvas& c) {
         }
         if (child.get() == nowPlayingView_) {
             if (t <= 0.001f) continue;
+#if defined(ST_IOS) && ST_IOS
+            // A sheet: it slides up from the bottom (opaque, a shadow on its top edge), the title bar riding on it.
+            if (t < 0.999f) {
+                const float slide = std::round((1.f - t) * rect().h);
+                c.shadow({0, slide, rect().w, rect().h}, 0, 28, -4, colors().shadowCard.mulAlpha(std::min(1.f, t * 3)));
+                c.pushTransform(gfx::Matrix::Translation(0, slide));
+                child->paint(c);
+                titleBar_->paint(c);
+                c.popTransform();
+                continue;
+            }
+#endif
             // Group opacity only while it fades: a layer is a window-sized intermediate texture every frame.
             if (t >= 0.999f) {
                 child->paint(c);
@@ -2776,7 +2833,14 @@ void Shell::paint(Canvas& c) {
     // Closed and faded out: release the view's bitmaps, lyrics and layouts. Not keyed on visible(): layout() already
     // hid the view earlier in this frame. Paint returns early in connect mode, so an interrupted fade-out is cleaned
     // up on the first normal frame after it.
-    if (npActive_ && !nowPlaying_ && !npAnim_.running()) {
+#if defined(ST_IOS) && ST_IOS
+    if (npTitle_ && !nowPlaying_ && !npMoving()) {   // the sheet is down: the page's own title bar again
+        npTitle_ = false;
+        titleBar_->setNowPlayingMode(false);
+        invalidate();
+    }
+#endif
+    if (npActive_ && !nowPlaying_ && !npMoving()) {
         npActive_ = false;
         nowPlayingView_->deactivate();
     }

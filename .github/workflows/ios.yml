@@ -376,6 +376,41 @@ jobs:
           test "$(grep -h 'sidebar peek open' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test "$(grep -h 'sidebar peek closed' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test -s "$S/8-peek.png"
+      - name: Now Playing sheet (a swipe up on the player bar opens Now Playing, a swipe down closes it; held mid-way)
+        if: always()
+        timeout-minutes: 6
+        run: |
+          set -o pipefail
+          S="$PWD/out/screens/sheet"
+          mkdir -p "$S" out/logs
+          # The 13" simulator in portrait (1032 x 1376 pt): the player bar's left part (cover, title) is at y ~1326,
+          # Now Playing's cover at y ~300 (outside its tabs' column). Held swipes are shot half-way; a short slow one
+          # changes nothing, a flick commits.
+          SEED="$RUNNER_TEMP/electra-sheet"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          DEMO="16000:shot $S/1-bar.png"
+          DEMO="$DEMO;500:panhold 150 1326 150 800;700:shot $S/2-pulling-up.png;300:lift;1500:shot $S/3-open.png"
+          DEMO="$DEMO;500:panhold 500 300 500 800;700:shot $S/4-pulling-down.png;300:lift;1500:shot $S/5-closed.png"
+          DEMO="$DEMO;500:pan 150 1326 150 1226;1500:shot $S/6-short-stays-closed.png"
+          DEMO="$DEMO;500:pan 150 1326 150 1000;1500:shot $S/7-flick-open.png"
+          DEMO="$DEMO;500:pan 500 300 500 450;1500:shot $S/8-short-stays-open.png"
+          DEMO="$DEMO;500:pan 500 300 500 700;1500:shot $S/9-flick-closed.png"
+          status=0
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
+            --play "Rick Astley - Never Gonna Give You Up" --screenshot 45000 "$S/10-end.png" \
+            2>&1 | tee out/logs/app-sheet.txt || status=$?
+          mkdir -p out/logs/app-sheet-logs
+          cp -R "$SEED"/logs/. out/logs/app-sheet-logs/ 2>/dev/null || true
+          grep -h 'touch demo: \(pan\|lift\)\|swipe: Now Playing' out/logs/app-sheet.txt out/logs/app-sheet-logs/* 2>/dev/null | head -30 || true
+          test "$status" -eq 0
+          test "$(grep -h 'swipe: Now Playing opened' out/logs/app-sheet-logs/* | wc -l)" -ge 2
+          test "$(grep -h 'swipe: Now Playing closed' out/logs/app-sheet-logs/* | wc -l)" -ge 2
+          grep -qh 'swipe: Now Playing stays closed' out/logs/app-sheet-logs/*
+          grep -qh 'swipe: Now Playing stays open' out/logs/app-sheet-logs/*
+          test -s "$S/2-pulling-up.png"
+
       - name: Microphone recognition (P10.4; the audio session switched to playAndRecord and back, a denied microphone)
         if: always()
         timeout-minutes: 8

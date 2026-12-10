@@ -57,6 +57,8 @@ struct State {
     Point from, to;
     double panStart = 0;
     double panMs = 300;
+    bool hold = false;   // panhold: the finger stays down at the end (until "lift")
+    bool down = false;   // a held finger is down
 };
 
 std::string className(const Widget* w) {
@@ -116,7 +118,11 @@ gboolean panTick(gpointer data) {
         return G_SOURCE_CONTINUE;
     }
     inject(*s, TouchPhase::Moved, s->to);
-    inject(*s, TouchPhase::Ended, s->to);
+    if (s->hold) {
+        s->down = true;   // "lift" ends it: a screenshot of the gesture in the middle first
+    } else {
+        inject(*s, TouchPhase::Ended, s->to);
+    }
     runNext(s);
     return G_SOURCE_REMOVE;
 }
@@ -159,13 +165,23 @@ void perform(State& s, const std::string& text) {
         perform(s, (verb == "holdw" ? "hold " : "tap ") + std::to_string(p.x) + " " + std::to_string(p.y));
         return;
     }
-    if (verb == "pan") {
+    // pan X1 Y1 X2 Y2: 300 ms from one point to the other, then the finger lifts. panhold: the same, the finger stays
+    // down (still) until "lift".
+    if (verb == "pan" || verb == "panhold") {
         in >> s.from.x >> s.from.y >> s.to.x >> s.to.y;
         report(s, text, s.from);
         inject(s, TouchPhase::Began, s.from);
+        s.hold = verb == "panhold";
         s.panStart = ui::frame::realNow();
         s.panMs = 300;
         g_timeout_add(16, &panTick, &s);
+        return;
+    }
+    if (verb == "lift") {
+        report(s, text, s.to);
+        if (s.down) inject(s, TouchPhase::Ended, s.to);
+        s.down = s.hold = false;
+        runNext(&s);
         return;
     }
     // A long press, then a move (an in-app drag, P9.3): the finger rests 700 ms, moves for 600 ms and lifts.

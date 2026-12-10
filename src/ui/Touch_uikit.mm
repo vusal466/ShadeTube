@@ -9,7 +9,7 @@
 //                         (or an ancestor) may keep it (Widget::onTouchHold: a song row, a queue row): the moves that
 //                         follow are a mouse drag and the lift a release, a light haptic marks it; else a right click.
 //   two-finger tap        a right click at the centroid. Pinch and two-finger pans are ignored.
-//   horizontal swipe      a pan that locks horizontal is first offered to Window::onTouchSwipe (the back swipe from the
+//   swipe                 a pan (horizontal or vertical, once locked) is first offered to Window::onTouchSwipe (the back swipe from the
 //                         left edge, the sidebar dragged narrower / wider); taken, it is reported there and scrolls nothing.
 //   indirect pointer      a mouse / trackpad click (UITouch.type): Left / Right by UIEvent.buttonMask, never pans; hover
 //                         (UIHoverGestureRecognizer) and trackpad / wheel scrolling (UIPanGestureRecognizer in scroll mode).
@@ -301,7 +301,7 @@ struct Impl {
             panLast = p;
             samples.clear();
             samples.push_back({ms, axisPos(p)});
-            if (horizontal && offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f)) mode = Mode::Swiping;
+            if (offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f)) mode = Mode::Swiping;
             break;
         }
         case Mode::Dragging:
@@ -314,7 +314,7 @@ struct Impl {
             break;
         case Mode::Swiping:
             if (!primary) break;
-            samples.push_back({ms, p.x});
+            samples.push_back({ms, axisPos(p)});
             while (samples.size() > 2 && samples.front().ms < ms - 300) samples.erase(samples.begin());
             offerSwipe(Window::TouchSwipe::Phase::Move, f->start, p, 0.f);
             break;
@@ -386,7 +386,7 @@ struct Impl {
             break;
         case Mode::Swiping:
             if (!primary) break;
-            samples.push_back({ms, p.x});
+            samples.push_back({ms, axisPos(p)});
             offerSwipe(cancelled ? Window::TouchSwipe::Phase::Cancel : Window::TouchSwipe::Phase::End, f->start, p,
                        static_cast<float>(velocity(ms)));
             mode = Mode::Done;
@@ -420,13 +420,14 @@ struct Impl {
 
     // ---- swipe -----------------------------------------------------------------------------------------------------
     // Window::onTouchSwipe; false when nobody listens or it was not taken (Begin).
-    bool offerSwipe(Window::TouchSwipe::Phase phase, Point start, Point at, float velocityX) {
+    bool offerSwipe(Window::TouchSwipe::Phase phase, Point start, Point at, float velocity) {
         if (!win.onTouchSwipe) return false;
         Window::TouchSwipe s;
         s.phase = phase;
         s.start = start;
         s.at = at;
-        s.velocityX = velocityX;
+        s.vertical = !horizontal;
+        (horizontal ? s.velocityX : s.velocityY) = velocity;
         s.fromLeftEdge = start.x <= kEdgePt / zoom();
         bool taken = false;
         guarded("swipe", [&] { taken = win.onTouchSwipe(s); });
