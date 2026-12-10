@@ -390,7 +390,7 @@ jobs:
           printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
           status=0
           ST_SIM_PRIVACY="grant microphone" \
-          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_RECOGNIZE_DEMO="16000@open=mic;28000@close" \
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_RECOGNIZE_DEMO="open@16000=mic;close@28000" \
           SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="22000:shot $S/1-listening.png;9000:shot $S/2-closed.png" \
             tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
             --play "Rick Astley - Never Gonna Give You Up" --screenshot 38000 "$S/3-end.png" \
@@ -402,7 +402,7 @@ jobs:
           rm -rf "$SEED2"; mkdir -p "$SEED2"
           printf '{"openCatalog":"ytmusic"}' > "$SEED2/settings.json"
           ST_SIM_PRIVACY="revoke microphone" \
-          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED2" SIMCTL_CHILD_SHADETUBE_RECOGNIZE_DEMO="12000@open=mic" \
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED2" SIMCTL_CHILD_SHADETUBE_RECOGNIZE_DEMO="open@12000=mic" \
             tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
             --screenshot 18000 "$S/4-denied.png" \
             2>&1 | tee out/logs/app-mic-denied.txt || status=$?
