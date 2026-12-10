@@ -6495,6 +6495,23 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   and "Klasörü aç" (Yerel dosyalar) for files outside Documents (folders the user picked). Info.plist has
   `NSPhotoLibraryAddUsageDescription` for the sheet's "Save Image". Touch demo: `sharecard`, `presented`, `dismiss`,
   `openurl URL`; CI step "Share sheet and links" (simulator screenshots of the sheet and of Safari).
+- **Network path** (P10.2; `NetworkWatch_ios.mm`): `nw_path_monitor` on a serial queue. The first path is remembered,
+  a later one that differs from the last (back, another interface, a cost change) is logged (`network path: satisfied
+  cellular expensive, metered`) and, when usable, fires the app's callback through the Dispatcher: `http::networkChanged`
+  and the Spotify session's retry as on Linux, and under `ST_IOS` also `ImageCache::retryFailed` (GIO's monitor sees no
+  changes on iOS) and `sync::networkChanged`. Metered = `nw_path_is_expensive` (cellular, Personal Hotspot) or
+  `nw_path_is_constrained` (Low Data Mode), kept in an atomic (`NetworkWatch::metered`): download sync's
+  `queryMetered` reads it on iOS and `sync::networkChanged` re-reads it at once, so sync downloads wait on cellular
+  unless "syncOnMetered" is on. Touch demo `netpath [A E C]` prints the last path or hands the watcher a made-up one
+  (the simulator has no cellular); CI step "Network path".
+- **Local files** (P10.3; `LocalFolders_ios.mm`): `localfolders::prepare()` once at launch, before the libraries load.
+  Paths saved under an older app container (the system may move `.../Containers/Data/Application/<UUID>` on an update or
+  reinstall) come back under the current one through `paths::rebaseContainer` (`Paths_ios.mm`): the listed folders, a
+  custom downloads folder, and the download records' files on load (`Downloads.cpp`). The folders picked in earlier
+  launches get their security scope back (`FileDialog_uikit.mm`'s `restoreFolderAccess`, which returns { saved path,
+  path now } per bookmark; a moved one is renamed in the list). A profile's first launch lists `Documents` ("On My iPad >
+  Electra"; marker file `ios-documents-listed` in appData), and the scan leaves `Documents/Downloads` and
+  `Documents/Exports` out (`LocalLibrary.cpp`, `iosSkipped`). Touch demo `localfiles`; CI step "Local files".
 
 ## 4. Coding conventions
 
