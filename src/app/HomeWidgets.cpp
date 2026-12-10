@@ -23,7 +23,10 @@ namespace type = gfx::type;
 namespace metrics = gfx::metrics;
 
 int columns(float width) {
-    const float minCard = Settings::get().compactLists ? kMinCardCompact : kMinCard;
+    float minCard = Settings::get().compactLists ? kMinCardCompact : kMinCard;
+#if defined(ST_IOS) && ST_IOS
+    if (width < 900) minCard = kMinCardCompact;   // iPad portrait: 4 cards in an 11" page instead of 3 big ones
+#endif
     return std::max(2, static_cast<int>((width + kCardGap) / (minCard + kCardGap)));
 }
 

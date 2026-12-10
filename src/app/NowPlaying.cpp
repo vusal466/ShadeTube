@@ -774,6 +774,14 @@ void NowPlayingView::layout() {
     const float padX = std::round(std::clamp(w * 0.045f, 24.f, 72.f));
     const float padTop = topInset_ + 20, padBottom = 28;
     wide_ = w >= 900 && h - topInset_ >= 520;
+    bool centered = wide_;   // transport centered on its row, the video at the cover's bottom edge
+#if defined(ST_IOS) && ST_IOS
+    // iPad portrait (taller than wide, room for a big cover and the tabs): the stacked layout below; lyrics keep the
+    // compact sizes (wide_ false).
+    stacked_ = h - topInset_ > w * 1.15f && h - topInset_ >= 760 && w >= 600;
+    if (stacked_) wide_ = false;
+    centered = centered || stacked_;
+#endif
     // Rows under the title: artist line, match line, seek row, transport, utilities.
     constexpr float kSubGap = 6, kSubH = 26, kMetaGap = 6, kMetaH = 18;
     auto subStyle = [](float titleSize) {
@@ -782,6 +790,39 @@ void NowPlayingView::layout() {
     float transport = 40, playSize = 52, gapT = 18;   // transport buttons
     float y = 0;
     Rect seekRow{}, transRow{}, utilRow{};
+#if defined(ST_IOS) && ST_IOS
+    if (stacked_) {
+        // The cover centered at the top (about a third of the height), the title block and the controls under it in
+        // a centered column at least 420 DIP wide (the utilities row needs it), the tabs below over the rest.
+        constexpr float kTitleGap = 22, kSeekGap = 16, kSeekH = 20, kTransGap = 12, kUtilGap = 10, kUtilH = 36, kColGap = 20;
+        const float avail = h - padTop - padBottom;
+        const float cover = std::floor(std::clamp(avail * 0.36f, 200.f, std::min(w - 2 * padX, 560.f)));
+        const float blockW = std::min(std::max(cover, 420.f), w - 2 * padX);
+        const float blockX = std::round((w - blockW) * 0.5f);
+        titleSize_ = std::round(std::clamp(cover * 0.075f, 24.f, 34.f));
+        title_.setStyle(type::displayS.withSize(titleSize_));
+        sub_.setStyle(subStyle(titleSize_));
+        const float th = std::ceil(title_.measure(blockW - 44).h);
+        artRect_ = {std::round((w - cover) * 0.5f), padTop, cover, cover};
+        y = artRect_.bottom() + kTitleGap;
+        titleRect_ = {blockX, y, blockW - 44, th};
+        heart_->setRect({blockX + blockW - 36, y + std::round((std::min(th, titleSize_ * 1.05f) - 36) * 0.5f), 36, 36});
+        y += th + kSubGap;
+        subRect_ = {blockX, y, blockW, kSubH};
+        y += kSubH + kMetaGap;
+        metaRect_ = {blockX, y, blockW, kMetaH};
+        y += kMetaH + kSeekGap;
+        seekRow = {blockX, y, blockW, kSeekH};
+        y += kSeekH + kTransGap;
+        transRow = {blockX, y, blockW, playSize};
+        y += playSize + kUtilGap;
+        utilRow = {blockX, y, blockW, kUtilH};
+        y += kUtilH;
+        infoRect_ = {blockX, artRect_.bottom(), blockW, y - artRect_.bottom()};
+        const float colW = std::min(w - 2 * padX, 760.f), top = y + kColGap;
+        columnRect_ = {std::round((w - colW) * 0.5f), top, colW, std::max(160.f, h - top - padBottom)};
+    } else
+#endif
     if (wide_) {
         constexpr float kTitleGap = 26, kSeekGap = 24, kSeekH = 20, kTransGap = 14, kUtilGap = 14, kUtilH = 36;
         const float gap = std::round(std::clamp(w * 0.05f, 40.f, 96.f));
@@ -856,7 +897,7 @@ void NowPlayingView::layout() {
     // Video mode's picture over the cover: on the cover's bottom edge next to the title (wide), centered beside the
     // text (compact).
     video_->setRect(artRect_);
-    video_->setVerticalAlign(wide_ ? 1.f : 0.5f);
+    video_->setVerticalAlign(centered ? 1.f : 0.5f);
     // Seek row: elapsed · wave · total.
     elapsedRect_ = {seekRow.x, seekRow.y, 46, seekRow.h};
     totalRect_ = {seekRow.right() - 46, seekRow.y, 46, seekRow.h};
@@ -864,13 +905,13 @@ void NowPlayingView::layout() {
     // Transport: centered under the cover (wide), from the left (compact).
     {
         const float total = 4 * transport + playSize + 4 * gapT;
-        float x = wide_ ? std::round(transRow.cx() - total * 0.5f) : transRow.x;
+        float x = centered ? std::round(transRow.cx() - total * 0.5f) : transRow.x;
         for (Widget* wd : std::initializer_list<Widget*>{shuffle_, prev_, play_, next_, repeat_}) {
             const float s = wd == play_ ? playSize : transport;
             wd->setRect({x, transRow.cy() - s * 0.5f, s, s});
             x += s + gapT;
         }
-        for (auto* b : {shuffle_, prev_, next_, repeat_}) b->setIconSize(wide_ ? 20.f : 18.f);
+        for (auto* b : {shuffle_, prev_, next_, repeat_}) b->setIconSize(centered ? 20.f : 18.f);
     }
     // Utilities: sleep timer, speed, listen together on the left; volume knob and mini player on the right.
     {
@@ -884,7 +925,7 @@ void NowPlayingView::layout() {
         rx -= 36 + 6;
         cast_->setRect({rx - 32, cy - 16, 32, 32});
         rx -= 32 + 16;
-        float lx = wide_ ? utilRow.x - 4 : utilRow.x;
+        float lx = centered ? utilRow.x - 4 : utilRow.x;
         sleep_->setRect({lx, cy - 16, 32, 32});
         lx += 32 + 6;
         if (videoBtn_->visible()) {

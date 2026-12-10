@@ -101,6 +101,9 @@ private:
 
     // ---- layout ---------------------------------------------------------------------------------------------------
     bool wide_ = true;                   // track left / tabs right; else the compact header above the tabs
+#if defined(ST_IOS) && ST_IOS
+    bool stacked_ = false;               // iPad portrait: a big centered cover, the controls under it, the tabs below
+#endif
     float topInset_ = 0;                 // the title bar's height (setTopInset)
     Rect artRect_{}, infoRect_{};        // the cover; the text column under (wide) / beside (narrow) it
     Rect titleRect_{}, subRect_{}, metaRect_{}, matchRect_{};

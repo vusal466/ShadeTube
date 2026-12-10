@@ -1449,11 +1449,23 @@ void PlayerBar::layout() {
     // width (380..640 DIP) as far as the left info (at least ~140 DIP of text) and the right group (with the jam icon
     // that always follows, and the quality badge above) leave room.
     const float room = std::min(cx - 230.f, rx - 38 - 16 - badgeRoom - cx);
-    const float colW = std::round(std::max(240.f, std::min({std::max(380.f, r.w * 0.4f), 640.f, 2 * room})));
-    const float colX = cx - std::round(colW * 0.5f);
+    float colW = std::round(std::max(240.f, std::min({std::max(380.f, r.w * 0.4f), 640.f, 2 * room})));
+    float colX = cx - std::round(colW * 0.5f);
+    float tcx = cx;   // the transport's center
+#if defined(ST_IOS) && ST_IOS
+    if (compact) {
+        // iPad portrait: the transport and the seek row end at the right group (a speed button, when shown, kept
+        // beside it), so the title and the artist on the left get the room a centered column would take.
+        float right = rx - 16;
+        if (speed_->visible()) right -= std::max(40.f, std::ceil(speed_->naturalWidth())) + 6;
+        colW = std::clamp(right - (20 + 56 + 14 + 180 + 48), 260.f, 340.f);
+        colX = std::round(right - colW);
+        tcx = std::round(colX + colW * 0.5f);
+    }
+#endif
     {
         constexpr float gap = 10;
-        float x = cx - std::round((36 * 4 + 40 + gap * 4) * 0.5f);
+        float x = tcx - std::round((36 * 4 + 40 + gap * 4) * 0.5f);
         for (Widget* w : std::initializer_list<Widget*>{shuffle_, prev_, play_, next_, repeat_}) {
             const float s = (w == play_) ? 40.f : 36.f;
             w->setRect({x, kTransportY - s * 0.5f, s, s});
