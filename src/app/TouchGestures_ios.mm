@@ -219,13 +219,13 @@ bool onSwipe(const ui::Window::TouchSwipe& s) {
             const bool open = end && hasTrack() && (-dy > kSheetCommit * g.sheetH || s.velocityY < -kSheetFlick) &&
                               s.velocityY < kSheetFlick;
             sh.endNowPlayingDrag(open);
-            ST_LOG_INFO("ui", "swipe: Now Playing {} ({:.0f} DIPs up)", open ? "opened" : "stays closed", -dy);
+            ST_LOG_INFO("ui", "swipe: Now Playing {} ({:.0f} DIPs up, {:.0f} DIP/s)", open ? "opened" : "stays closed", -dy, -s.velocityY);
             break;
         }
         case Kind::SheetDown: {
             const bool close = end && (dy > kSheetCommit * g.sheetH || s.velocityY > kSheetFlick) && s.velocityY > -kSheetFlick;
             sh.endNowPlayingDrag(!close);
-            ST_LOG_INFO("ui", "swipe: Now Playing {} ({:.0f} DIPs down)", close ? "closed" : "stays open", dy);
+            ST_LOG_INFO("ui", "swipe: Now Playing {} ({:.0f} DIPs down, {:.0f} DIP/s)", close ? "closed" : "stays open", dy, s.velocityY);
             break;
         }
         case Kind::None: break;
