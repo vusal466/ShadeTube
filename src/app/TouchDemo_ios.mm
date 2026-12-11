@@ -87,8 +87,8 @@ void collect(Widget* w, const std::string& name, const Rect& window, std::vector
 
 ui::uikit::TouchController* touch(State& s) { return s.window ? ui::uikit::Access::touch(*s.window) : nullptr; }
 
-void inject(State& s, TouchPhase ph, Point p) {
-    if (auto* t = touch(s)) t->inject(ph, p, ui::frame::realNow());
+void inject(State& s, TouchPhase ph, Point p, double atMs = -1) {
+    if (auto* t = touch(s)) t->inject(ph, p, atMs >= 0 ? atMs : ui::frame::realNow());
 }
 
 // The innermost shown widget of the root tree under p (overlays such as menus are not in it).
@@ -117,11 +117,14 @@ gboolean panTick(gpointer data) {
         inject(*s, TouchPhase::Moved, p);
         return G_SOURCE_CONTINUE;
     }
-    inject(*s, TouchPhase::Moved, s->to);
+    // The finger reached `to` when the pan's time was up, however late this tick runs (a slow simulator frame): a
+    // late timestamp would make the flick look slower than it was.
+    const double endMs = s->panStart + s->panMs;
+    inject(*s, TouchPhase::Moved, s->to, endMs);
     if (s->hold) {
         s->down = true;   // "lift" ends it: a screenshot of the gesture in the middle first
     } else {
-        inject(*s, TouchPhase::Ended, s->to);
+        inject(*s, TouchPhase::Ended, s->to, endMs);
     }
     runNext(s);
     return G_SOURCE_REMOVE;
