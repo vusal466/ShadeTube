@@ -6540,6 +6540,15 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   miniaudio's contexts (output and capture) neither set the category nor (de)activate the session. The route observer
   ignores the CategoryChange, so playback goes on. CI step "Microphone recognition" (`run-app.sh` `ST_SIM_PRIVACY`
   grants / revokes the microphone).
+- **Now Playing sheet** (`TouchGestures_ios.mm` kinds `SheetUp` / `SheetDown`; `Shell` `beginNowPlayingDrag`,
+  `dragNowPlaying`, `endNowPlayingDrag`): on iOS Now Playing slides up from the bottom instead of the desktop's
+  cross-fade (the view and its title bar painted under a `Translation(0, (1-t)*h)`, a shadow on the top edge), for the
+  buttons too. A vertical pan from the player bar (with a track) pulls it up under the finger; on Now Playing a pull
+  down outside the tabs' column (`NowPlayingView::tabsRect`, whose lists scroll) pulls it down; not while the sidebar
+  peek is open. Past 30 % of the window's height or a 700 DIP/s flick it settles that way, else back. `Touch_uikit.mm`
+  offers vertical pans to `onTouchSwipe` too (`TouchSwipe::vertical`, `velocityY`); its `velocity()` falls back to the
+  sample before its 100 ms window when the window holds no time span. The touch demo has `panhold` / `lift` for a
+  screenshot mid-gesture. CI step "Now Playing sheet".
 
 ## 4. Coding conventions
 
