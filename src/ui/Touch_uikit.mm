@@ -301,7 +301,11 @@ struct Impl {
             panLast = p;
             samples.clear();
             samples.push_back({ms, axisPos(p)});
-            if (offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f)) mode = Mode::Swiping;
+            if (offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f)) {
+                mode = Mode::Swiping;
+                // The touch-down too: a swipe that locked on its last move (a late frame) still has a velocity.
+                if (f->startMs < ms) samples.insert(samples.begin(), {f->startMs, axisPos(f->start)});
+            }
             break;
         }
         case Mode::Dragging:
