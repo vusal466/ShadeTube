@@ -6549,6 +6549,17 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   offers vertical pans to `onTouchSwipe` too (`TouchSwipe::vertical`, `velocityY`); its `velocity()` falls back to the
   sample before its 100 ms window when the window holds no time span. The touch demo has `panhold` / `lift` for a
   screenshot mid-gesture. CI step "Now Playing sheet".
+- **Full-screen portrait player** (`NowPlayingView` `stacked_`, iOS only): the stacked layout gives the cover a
+  "stage" (`stage_`, up to 820 DIPs, centred, at most 760 wide) at the top, the title, seek bar, controls and toolbar
+  under it, and the tab row pinned to the bottom (`kTabRowH`). Tabs no longer have their own column: a tap on a tab
+  (`coverShown_` false, `setCoverShown`) paints that tab in the stage instead of the cover (`panelShown()` /
+  `coverPainted()`, a `motion::medium` fade), a tap on the open tab brings the cover back, and `activate()` always
+  opens on the cover. While the cover shows, `NowPlayingTabs::setSelectionHidden` hides the active indicator and the
+  queue / chapters widgets stay hidden; the video takes the stage only with the cover. `tabsRect()` is the stage while a
+  tab shows, so a pull down on the cover closes the sheet and on lyrics / queue scrolls the list. Logs
+  `stacked stage: cover|tab`. The touch demo learnt `tapw Name#N` (the Nth match) and now stamps a pan's last move and
+  lift with the pan's own end time; `Touch_uikit.mm` keeps the touch-down sample when a swipe locks and widens a
+  velocity span under 8 ms. Landscape and desktop keep the two-column layout.
 
 ## 4. Coding conventions
 
