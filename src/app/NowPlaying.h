@@ -53,7 +53,7 @@ public:
     // (painted over the view by the Shell, hit-tested through it).
     void setTopInset(float inset);
 #if defined(ST_IOS) && ST_IOS
-    gfx::Rect tabsRect() const { return columnRect_; }   // the Lyrics / Queue / About column (it scrolls vertically)
+    gfx::Rect tabsRect() const { return columnRect_; }   // the open tab's area (it scrolls vertically); empty: none
 #endif
 
     void layout() override;
@@ -105,8 +105,14 @@ private:
     // ---- layout ---------------------------------------------------------------------------------------------------
     bool wide_ = true;                   // track left / tabs right; else the compact header above the tabs
 #if defined(ST_IOS) && ST_IOS
-    bool stacked_ = false;               // iPad portrait: a big centered cover, the controls under it, the tabs below
+    bool stacked_ = false;               // iPad portrait: the stage on top, the controls under it, the tab row last
+    bool coverShown_ = true;             // stacked: the cover fills the stage; false: the open tab does
+    Rect stage_{};                       // stacked: the cover's or the open tab's area
+    ui::Anim coverIn_{1.f};              // the cover fading back in when the open tab is closed
+    void setCoverShown(bool on);
 #endif
+    bool panelShown() const;             // the open tab's content is on screen (always but on the stacked cover)
+    bool coverPainted() const;           // the cover is on screen (always but while a tab fills the stacked stage)
     float topInset_ = 0;                 // the title bar's height (setTopInset)
     Rect artRect_{}, infoRect_{};        // the cover; the text column under (wide) / beside (narrow) it
     Rect titleRect_{}, subRect_{}, metaRect_{}, matchRect_{};

@@ -149,9 +149,17 @@ public:
         buttons_[static_cast<int>(t)]->setLabel(s);
     }
     void setShown(Tab t, bool on) { buttons_[static_cast<int>(t)]->setVisible(on); }
+    // No tab looks open (iPad portrait while the cover fills the stage); select() shows it again.
+    void setSelectionHidden(bool hidden) {
+        if (hidden == hidden_) return;
+        hidden_ = hidden;
+        for (int k = 0; k < kTabCount; ++k) buttons_[k]->setActive(!hidden && k == selected_);
+        if (!hidden) slide_.snap(1);
+        invalidate();
+    }
     void select(Tab t, bool animate) {
         const int i = static_cast<int>(t);
-        for (int k = 0; k < kTabCount; ++k) buttons_[k]->setActive(k == i);
+        for (int k = 0; k < kTabCount; ++k) buttons_[k]->setActive(!hidden_ && k == i);
         if (i == selected_ && placed_) return;
         from_ = indicator();
         selected_ = i;
@@ -182,7 +190,7 @@ public:
     }
     void paint(Canvas& c) override {
         paintChildren(c);
-        const Rect ind = indicator();
+        const Rect ind = hidden_ ? Rect{} : indicator();
         if (ind.w > 0) c.fillRect({rect().x + ind.x, rect().bottom() - 2, ind.w, 2}, accent().base);
     }
 
@@ -201,6 +209,7 @@ private:
     std::wstring labels_[kTabCount];
     int selected_ = 0;
     bool placed_ = false;
+    bool hidden_ = false;
     Rect from_{};
     ui::Anim slide_{1.f};
 };
@@ -336,7 +345,22 @@ NowPlayingView::NowPlayingView()
     tabs_->setLabel(Tab::About, tr(L"Hakkında"));
     tabs_->setLabel(Tab::Chapters, tr(L"Kısımlar"));
     tabs_->setShown(Tab::Chapters, false);
-    tabs_->onSelect = [this](Tab t) { showTab(t); };
+    tabs_->onSelect = [this](Tab t) {
+#if defined(ST_IOS) && ST_IOS
+        if (stacked_) {
+            if (!coverShown_ && t == effectiveTab()) {
+                setCoverShown(true);
+                return;
+            }
+            if (coverShown_) {
+                chosen_ = t;
+                setCoverShown(false);
+                return;
+            }
+        }
+#endif
+        showTab(t);
+    };
     buildToolbar();
     pickerFocus_ = add<ui::FocusProxy>();   // the painted link beside the lyrics label (its text is visible: no tooltip)
     pickerFocus_->onActivateFn = [this] {
@@ -464,6 +488,10 @@ NowPlayingView::Kind NowPlayingView::kind() const {
 void NowPlayingView::activate() {
     open_ = true;
     swap_ = TrackSwap{};   // opening shows the current track in place
+#if defined(ST_IOS) && ST_IOS
+    coverShown_ = true;    // portrait opens on the cover, whatever tab was open last time
+    coverIn_.snap(1);
+#endif
     onTrackChanged();
     syncTabs();
     queue_->sync();
@@ -703,8 +731,9 @@ void NowPlayingView::syncTabs() {
         }
     }
     tabs_->select(eff, open_);
-    queue_->setVisible(eff == Tab::Queue);
-    chapters_->setVisible(eff == Tab::Chapters);
+    tabs_->setSelectionHidden(!panelShown());
+    queue_->setVisible(eff == Tab::Queue && panelShown());
+    chapters_->setVisible(eff == Tab::Chapters && panelShown());
     if (eff == Tab::Chapters) chapters_->sync();
     if (eff == Tab::About) fetchAbout();
     requestLayout();
@@ -716,6 +745,36 @@ void NowPlayingView::showTab(Tab tab) {
     syncTabs();
     if (tab != Tab::Lyrics) pickerFocus_->place({});   // the lyrics header's link is no Tab stop on the other tabs
 }
+
+bool NowPlayingView::panelShown() const {
+#if defined(ST_IOS) && ST_IOS
+    return !stacked_ || !coverShown_;
+#else
+    return true;
+#endif
+}
+
+bool NowPlayingView::coverPainted() const {
+#if defined(ST_IOS) && ST_IOS
+    return !stacked_ || coverShown_;
+#else
+    return true;
+#endif
+}
+
+#if defined(ST_IOS) && ST_IOS
+void NowPlayingView::setCoverShown(bool on) {
+    if (on == coverShown_) return;
+    coverShown_ = on;
+    if (open_ && !ui::motion::reduced()) {
+        auto& fade = on ? coverIn_ : tabIn_;
+        fade.snap(0);
+        fade.to(1, ui::motion::medium, ui::Ease::Decelerate);
+    }
+    ST_LOG_INFO("nowplaying", "stacked stage: {}", on ? "cover" : "tab");
+    syncTabs();
+}
+#endif
 
 void NowPlayingView::setTopInset(float inset) {
     if (inset == topInset_) return;
@@ -743,7 +802,7 @@ void NowPlayingView::layoutToolbar(const Rect& row, float leftLimit) {
     float total = 0;
     std::vector<std::pair<ToolbarItem*, float>> shown;
     for (auto& it : toolbar_) {
-        const bool on = (!it.tab || *it.tab == shownTab_) && (!it.shown || it.shown());
+        const bool on = panelShown() && (!it.tab || *it.tab == shownTab_) && (!it.shown || it.shown());
         it.widget->setVisible(on);
         if (!on) continue;
         float w = 28;
@@ -778,8 +837,15 @@ void NowPlayingView::layout() {
 #if defined(ST_IOS) && ST_IOS
     // iPad portrait (taller than wide, room for a big cover and the tabs): the stacked layout below; lyrics keep the
     // compact sizes (wide_ false).
+    const bool wasStacked = stacked_;
     stacked_ = h - topInset_ > w * 1.15f && h - topInset_ >= 760 && w >= 600;
     if (stacked_) wide_ = false;
+    if (stacked_ != wasStacked) {   // turned: the tabs' children and selection follow (lays out again)
+        Dispatcher::post([this, alive = subs_.ref()] {
+            if (alive.expired()) return;
+            syncTabs();
+        });
+    }
     centered = centered || stacked_;
 #endif
     // Rows under the title: artist line, match line, seek row, transport, utilities.
@@ -792,19 +858,26 @@ void NowPlayingView::layout() {
     Rect seekRow{}, transRow{}, utilRow{};
 #if defined(ST_IOS) && ST_IOS
     if (stacked_) {
-        // The cover centered at the top (about a third of the height), the title block and the controls under it in
-        // a centered column at least 420 DIP wide (the utilities row needs it), the tabs below over the rest.
-        constexpr float kTitleGap = 22, kSeekGap = 16, kSeekH = 20, kTransGap = 12, kUtilGap = 10, kUtilH = 36, kColGap = 20;
-        const float avail = h - padTop - padBottom;
-        const float cover = std::floor(std::clamp(avail * 0.36f, 200.f, std::min(w - 2 * padX, 560.f)));
-        const float blockW = std::min(std::max(cover, 420.f), w - 2 * padX);
+        // The whole screen is the player: the tab row at the bottom, the title block and the controls over it, the
+        // stage above them: the cover as big as it fits (centered in it), or the open tab in the cover's place.
+        constexpr float kTitleGap = 22, kSeekGap = 16, kSeekH = 20, kTransGap = 12, kUtilGap = 10, kUtilH = 36, kRowGap = 18;
+        const float maxW = w - 2 * padX, tabY = h - padBottom - kTabRowH;
+        float cover = std::min(maxW, 820.f), blockW = 0, th = 0, fixed = 0, stageH = 0;
+        for (int pass = 0; pass < 2; ++pass) {
+            blockW = std::clamp(cover, std::min(420.f, maxW), std::min(maxW, 720.f));
+            titleSize_ = std::round(std::clamp(cover * 0.05f, 26.f, 36.f));
+            title_.setStyle(type::displayS.withSize(titleSize_));
+            sub_.setStyle(subStyle(titleSize_));
+            th = std::ceil(title_.measure(blockW - 44).h);
+            fixed = th + kSubGap + kSubH + kMetaGap + kMetaH + kSeekGap + kSeekH + kTransGap + playSize + kUtilGap + kUtilH;
+            stageH = std::max(160.f, tabY - kRowGap - fixed - kTitleGap - padTop);
+            cover = std::floor(std::clamp(std::min({stageH, maxW, 820.f}), 160.f, maxW));
+        }
         const float blockX = std::round((w - blockW) * 0.5f);
-        titleSize_ = std::round(std::clamp(cover * 0.075f, 24.f, 34.f));
-        title_.setStyle(type::displayS.withSize(titleSize_));
-        sub_.setStyle(subStyle(titleSize_));
-        const float th = std::ceil(title_.measure(blockW - 44).h);
-        artRect_ = {std::round((w - cover) * 0.5f), padTop, cover, cover};
-        y = artRect_.bottom() + kTitleGap;
+        const float colW = std::min(maxW, 760.f);
+        stage_ = {std::round((w - colW) * 0.5f), padTop, colW, stageH};
+        artRect_ = {std::round((w - cover) * 0.5f), padTop + std::round((stageH - cover) * 0.5f), cover, cover};
+        y = padTop + stageH + kTitleGap;
         titleRect_ = {blockX, y, blockW - 44, th};
         heart_->setRect({blockX + blockW - 36, y + std::round((std::min(th, titleSize_ * 1.05f) - 36) * 0.5f), 36, 36});
         y += th + kSubGap;
@@ -818,9 +891,8 @@ void NowPlayingView::layout() {
         y += playSize + kUtilGap;
         utilRow = {blockX, y, blockW, kUtilH};
         y += kUtilH;
-        infoRect_ = {blockX, artRect_.bottom(), blockW, y - artRect_.bottom()};
-        const float colW = std::min(w - 2 * padX, 760.f), top = y + kColGap;
-        columnRect_ = {std::round((w - colW) * 0.5f), top, colW, std::max(160.f, h - top - padBottom)};
+        infoRect_ = {blockX, stage_.bottom(), blockW, y - stage_.bottom()};
+        columnRect_ = {stage_.x, tabY, colW, kTabRowH};   // the tab row; the stage is placed after the generic rows
     } else
 #endif
     if (wide_) {
@@ -957,6 +1029,14 @@ void NowPlayingView::layout() {
     tabs_->setRect({columnRect_.x, columnRect_.y, tabsW, kTabRowH});
     layoutToolbar({columnRect_.x, columnRect_.y, columnRect_.w, kTabRowH}, columnRect_.x + tabsW);
     contentRect_ = {columnRect_.x, columnRect_.y + kTabRowH, columnRect_.w, std::max(0.f, columnRect_.h - kTabRowH)};
+#if defined(ST_IOS) && ST_IOS
+    if (stacked_) {
+        // The open tab takes the stage; over the cover it has no height (nothing of it is hit or painted there).
+        contentRect_ = panelShown() ? stage_ : Rect{stage_.x, stage_.y, stage_.w, 0};
+        columnRect_ = panelShown() ? stage_ : Rect{};
+        video_->setRect(panelShown() ? Rect{} : artRect_);
+    }
+#endif
     // The queue's rows reach 20 DIP past the column on both sides (their hover fill), its text lines up with the tabs.
     queue_->setRect({contentRect_.x - 20, contentRect_.y + 14, contentRect_.w + 40, std::max(0.f, contentRect_.h - 14)});
     chapters_->setRect({contentRect_.x - 14, contentRect_.y + 10, contentRect_.w + 28, std::max(0.f, contentRect_.h - 10)});
@@ -1925,7 +2005,7 @@ void NowPlayingView::paintTrack(Canvas& c) {
             c.pushClip(clip);
             c.pushOpacity(out.alpha);
             c.pushTransform(gfx::Matrix::Translation(0, out.dy * kSwapShift));
-            paintCover(c, artRect_, true);
+            if (coverPainted()) paintCover(c, artRect_, true);
             c.text(oldTitle_, titleRect_, col.fgPrimary);
             c.text(oldSub_, subRect_, col.fgSecondary, gfx::VAlign::Center);
             c.popTransform();
@@ -1940,7 +2020,16 @@ void NowPlayingView::paintTrack(Canvas& c) {
         c.pushOpacity(in.alpha);
     }
     c.pushTransform(gfx::Matrix::Translation(0, in.dy * kSwapShift));
-    paintCover(c, artRect_, false);
+    if (coverPainted()) {
+#if defined(ST_IOS) && ST_IOS
+        const float ca = stacked_ ? coverIn_.value() : 1.f;
+        if (ca < 0.999f) c.pushOpacity(ca);
+        paintCover(c, artRect_, false);
+        if (ca < 0.999f) c.popLayer();
+#else
+        paintCover(c, artRect_, false);
+#endif
+    }
     c.text(title_, titleRect_, col.fgPrimary);
     if (hoverTitle_) {   // a link: underlined while the pointer is on it
         if (auto* l = title_.layout(titleRect_.w)) {
@@ -2052,8 +2141,12 @@ void NowPlayingView::paint(Canvas& c) {
     c.pushTransform(gfx::Matrix::Translation(r.x, r.y));
     paintTrack(c);
     // The tab column: a hairline under the tab row, then the open tab's content.
-    c.hline(columnRect_.x, columnRect_.right(), columnRect_.y + kTabRowH - 0.5f, col.hairSubtle);
-    switch (shownTab_) {
+#if defined(ST_IOS) && ST_IOS
+    if (stacked_) c.hline(stage_.x, stage_.right(), tabs_->rect().y - 0.5f, col.hairSubtle);
+    else
+#endif
+        c.hline(columnRect_.x, columnRect_.right(), columnRect_.y + kTabRowH - 0.5f, col.hairSubtle);
+    if (panelShown()) switch (shownTab_) {
     case Tab::Lyrics:
         if (live) paintLive(c, contentRect_);
         else paintLyrics(c, contentRect_);
@@ -2161,7 +2254,7 @@ bool NowPlayingView::onMouseDown(const ui::MouseEvent& e) {
     const gfx::Point lp{e.pos.x - rect().x, e.pos.y - rect().y};
     const auto* t = ctx().player ? ctx().player->current() : nullptr;
     if (!t) return false;
-    const bool onTrack = artRect_.contains(lp) || titleRect_.contains(lp) || subRect_.contains(lp);
+    const bool onTrack = (coverPainted() && artRect_.contains(lp)) || titleRect_.contains(lp) || subRect_.contains(lp);
     if (e.button == ui::MouseButton::Right) {
         if (!onTrack) return false;
         if (radio::isStationId(t->id)) showStationMenu(*t, e.windowPos);

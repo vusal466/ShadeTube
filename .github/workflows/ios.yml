@@ -376,7 +376,7 @@ jobs:
           test "$(grep -h 'sidebar peek open' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test "$(grep -h 'sidebar peek closed' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test -s "$S/8-peek.png"
-      - name: Now Playing sheet (a swipe up on the player bar opens Now Playing, a swipe down closes it; held mid-way)
+      - name: Now Playing sheet (a swipe up on the player bar opens Now Playing, a swipe down closes it; held mid-way; in portrait a tab takes the cover's place)
         if: always()
         timeout-minutes: 6
         run: |
@@ -396,20 +396,29 @@ jobs:
           DEMO="$DEMO;500:pan 150 1326 150 1000;1500:shot $S/7-flick-open.png"
           DEMO="$DEMO;500:pan 500 300 500 450;1500:shot $S/8-short-stays-open.png"
           DEMO="$DEMO;500:pan 500 300 500 700;1500:shot $S/9-flick-closed.png"
+          # Portrait is the full-screen player: the cover fills the stage, the tab row is at the bottom. A tab opens in
+          # the cover's place (Lyrics, then Queue), the open one tapped again brings the cover back.
+          DEMO="$DEMO;500:pan 150 1326 150 1000;2000:shot $S/11-cover.png"
+          DEMO="$DEMO;500:tapw TabButton;2000:shot $S/12-lyrics.png"
+          DEMO="$DEMO;500:tapw TabButton#2;2000:shot $S/13-queue.png"
+          DEMO="$DEMO;500:tapw TabButton#2;2000:shot $S/14-cover-again.png"
           status=0
           SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
             tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
-            --play "Rick Astley - Never Gonna Give You Up" --screenshot 45000 "$S/10-end.png" \
+            --play "Rick Astley - Never Gonna Give You Up" --screenshot 64000 "$S/10-end.png" \
             2>&1 | tee out/logs/app-sheet.txt || status=$?
           mkdir -p out/logs/app-sheet-logs
           cp -R "$SEED"/logs/. out/logs/app-sheet-logs/ 2>/dev/null || true
-          grep -h 'touch demo: \(pan\|lift\)\|swipe: Now Playing' out/logs/app-sheet.txt out/logs/app-sheet-logs/* 2>/dev/null | head -30 || true
+          grep -h 'touch demo: \(pan\|lift\|tapw\)\|swipe: Now Playing\|stacked stage' out/logs/app-sheet.txt out/logs/app-sheet-logs/* 2>/dev/null | head -40 || true
           test "$status" -eq 0
           test "$(grep -h 'swipe: Now Playing opened' out/logs/app-sheet-logs/* | wc -l)" -ge 2
           test "$(grep -h 'swipe: Now Playing closed' out/logs/app-sheet-logs/* | wc -l)" -ge 2
           grep -qh 'swipe: Now Playing stays closed' out/logs/app-sheet-logs/*
           grep -qh 'swipe: Now Playing stays open' out/logs/app-sheet-logs/*
           test -s "$S/2-pulling-up.png"
+          test "$(grep -h 'stacked stage: tab' out/logs/app-sheet-logs/* | wc -l)" -ge 1
+          test "$(grep -h 'stacked stage: cover' out/logs/app-sheet-logs/* | wc -l)" -ge 1
+          test -s "$S/12-lyrics.png"; test -s "$S/14-cover-again.png"
 
       - name: Microphone recognition (P10.4; the audio session switched to playAndRecord and back, a denied microphone)
         if: always()

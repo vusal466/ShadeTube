@@ -152,8 +152,16 @@ void perform(State& s, const std::string& text) {
         std::string name;
         float dy = -1;
         in >> name >> dy;
+        // Name#N: the Nth shown widget of that kind (1 = the first), in the tree's order.
+        size_t nth = 1;
+        if (const auto hash = name.find('#'); hash != std::string::npos) {
+            nth = static_cast<size_t>(std::max(1, std::atoi(name.c_str() + hash + 1)));
+            name.resize(hash);
+        }
         std::vector<Widget*> found;
         collect(s.window->root(), name, window, found);
+        if (found.size() >= nth && nth > 1) found.erase(found.begin(), found.begin() + static_cast<std::ptrdiff_t>(nth - 1));
+        else if (nth > 1) found.clear();
         if (found.empty()) {
             std::printf("touch demo: %s: no shown widget named like that\n", text.c_str());
             std::fflush(stdout);
