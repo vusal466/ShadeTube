@@ -11,6 +11,8 @@
 //   two-finger tap        a right click at the centroid. Pinch and two-finger pans are ignored.
 //   swipe                 a pan (horizontal or vertical, once locked) is first offered to Window::onTouchSwipe (the back swipe from the
 //                         left edge, the sidebar dragged narrower / wider); taken, it is reported there and scrolls nothing.
+//                         A horizontal one it declined scrolls; if its first move scrolled nothing (no shelf under the
+//                         finger) it is offered once more, TouchSwipe::unclaimed (the back swipe from anywhere on a page).
 //   indirect pointer      a mouse / trackpad click (UITouch.type): Left / Right by UIEvent.buttonMask, never pans; hover
 //                         (UIHoverGestureRecognizer) and trackpad / wheel scrolling (UIPanGestureRecognizer in scroll mode).
 //
@@ -152,6 +154,10 @@ struct Impl {
     Point panLast;
     Point panAt;                   // where the pan went down: its wheel goes there for the whole pan (and its fling), so
                                    // a finger drifting off the list it scrolls does not hand the scroll to its neighbour
+    bool probe = false;            // a horizontal pan onTouchSwipe declined: its first move asks whether anything scrolls
+    bool unclaimed = false;        // offerSwipe's TouchSwipe::unclaimed (the probe's second offer)
+    Point panStart;                // where the finger went down (the probe's second offer)
+    double panStartMs = 0;
     std::vector<Sample> samples;
     Fling fling;
     // Injected taps: our own double-tap count (a real UITouch has tapCount)
@@ -315,6 +321,9 @@ struct Impl {
             }
             samples.clear();
             samples.push_back({ms, axisPos(p)});
+            probe = !taken && horizontal;
+            panStart = f->start;
+            panStartMs = f->startMs;
             if (taken) {
                 mode = Mode::Swiping;
                 // The touch-down too: a swipe that locked on its last move (a late frame) still has a velocity.
@@ -351,15 +360,27 @@ struct Impl {
         panLast = p;
         samples.push_back({ms, axisPos(p)});
         while (samples.size() > 2 && samples.front().ms < ms - 300) samples.erase(samples.begin());
-        if (d != 0) sendPixels(panAt, d, horizontal, mods.keys);
+        if (d == 0) return;
+        const bool scrolled = sendPixels(panAt, d, horizontal, mods.keys);
+        if (!probe) return;
+        probe = false;
+        // Nothing under the finger scrolls sideways (a shelf would have): the page's back swipe may take it from here.
+        if (scrolled) return;
+        unclaimed = true;
+        const bool taken = offerSwipe(Window::TouchSwipe::Phase::Begin, panStart, p, 0.f);
+        unclaimed = false;
+        if (!taken) return;
+        mode = Mode::Swiping;
+        if (panStartMs < ms) samples.insert(samples.begin(), {panStartMs, axisPos(panStart)});
     }
 
     // `d`: the finger's movement along the pan axis in DIPs (down / right = +).
-    void sendPixels(Point at, float d, bool horiz, uintptr_t keys) {
+    // True when a widget under `at` took it.
+    bool sendPixels(Point at, float d, bool horiz, uintptr_t keys) {
         const ScopedTouchScrollPixels pixels;   // ScrollPhysics reads wy / wx as DIPs of finger movement (1:1)
         // One axis only (locked at the start of the pan): a nested horizontal shelf must not eat the vertical part.
-        if (horiz) Access::wheel(win, at, 0.f, -d, keys, true);
-        else Access::wheel(win, at, d, 0.f, keys, true);
+        if (horiz) return Access::wheel(win, at, 0.f, -d, keys, true);
+        return Access::wheel(win, at, d, 0.f, keys, true);
     }
 
     void fingerEnded(uintptr_t key, Point p, double ms, bool cancelled) {
@@ -448,6 +469,7 @@ struct Impl {
         s.vertical = !horizontal;
         (horizontal ? s.velocityX : s.velocityY) = velocity;
         s.fromLeftEdge = start.x <= edge();
+        s.unclaimed = unclaimed;
         bool taken = false;
         guarded("swipe", [&] { taken = win.onTouchSwipe(s); });
         Access::requestFrame(win);

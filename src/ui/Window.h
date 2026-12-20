@@ -224,6 +224,8 @@ public:
         float velocityY = 0;         // the same for a vertical swipe (+ = down)
         bool vertical = false;       // the pan locked vertical (else horizontal)
         bool fromLeftEdge = false;   // it went down within 32 pt of the window's left side (the back swipe's edge)
+        bool unclaimed = false;      // horizontal, declined at its Begin, and its first move scrolled nothing under the
+                                     // finger (no shelf there): offered once more as a Begin (the page's back swipe)
     };
     std::function<bool(const TouchSwipe&)> onTouchSwipe;
 #endif

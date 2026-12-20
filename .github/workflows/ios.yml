@@ -328,7 +328,7 @@ jobs:
           if grep -q 'touch demo: localfiles folder .*00000000-0000' out/logs/app-local.txt; then echo 'the old container path was kept'; exit 1; fi
           grep -qh 'iPadOS folders: 2 listed (Documents added), 1 from an older container' out/logs/app-local-logs/*
           test -s out/screens/app-local.png
-      - name: Swipe gestures (back from the left edge, straight and tilted; the sidebar collapsed / expanded, and opened over the page in portrait; a pan keeps scrolling where it went down)
+      - name: Swipe gestures (back from the left edge, straight and tilted, and from the middle of a song list; the sidebar collapsed / expanded, and opened over the page in portrait; a pan keeps scrolling where it went down)
         if: always()
         timeout-minutes: 8
         run: |
@@ -344,13 +344,16 @@ jobs:
           DEMO="$DEMO;500:pan 4 600 420 600;2500:shot $S/2-back.png"
           # A thumb off the bezel: lands 26 DIPs in and moves more down than right (150 x 200); still the back swipe.
           DEMO="$DEMO;500:route library;3000:pan 26 450 176 650;2500:shot $S/2b-back-tilted.png"
+          # On a song list (Liked Songs, as a playlist) a swipe to the right from the middle of the page goes back too: in
+          # landscape the window's edge is the sidebar's.
+          DEMO="$DEMO;500:route liked;3000:shot $S/2c-liked.png;500:pan 700 520 1000 540;2500:shot $S/2d-back-page.png"
           DEMO="$DEMO;500:pan 130 745 10 745;1500:shot $S/3-collapsed.png"
           DEMO="$DEMO;500:pan 40 745 330 745;1500:shot $S/4-expanded.png"
           DEMO="$DEMO;500:route nowplaying;3000:pan 4 600 420 600;2500:shot $S/5-nowplaying-closed.png"
           status=0
           SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
             tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview --route home \
-            --play "Rick Astley - Never Gonna Give You Up" --screenshot 48000 "$S/6-end.png" \
+            --play "Rick Astley - Never Gonna Give You Up" --screenshot 56000 "$S/6-end.png" \
             2>&1 | tee out/logs/app-swipe.txt || status=$?
           mkdir -p out/logs/app-swipe-logs
           cp -R "$SEED"/logs/. out/logs/app-swipe-logs/ 2>/dev/null || true
@@ -377,7 +380,8 @@ jobs:
           grep -qh 'swipe: sidebar collapsed' out/logs/app-swipe-logs/*
           grep -qh 'swipe: sidebar expanded' out/logs/app-swipe-logs/*
           grep -qh 'swipe: back (Now Playing closed)' out/logs/app-swipe-logs/*
-          test "$(grep -h 'swipe: back' out/logs/app-swipe-logs/* | grep -vc 'Now Playing')" -ge 2
+          test "$(grep -h 'swipe: back' out/logs/app-swipe-logs/* | grep -v 'Now Playing' | grep -vc 'from the page')" -ge 3
+          grep -h 'swipe: back from the page' out/logs/app-swipe-logs/*
           test "$(grep -h 'sidebar peek open' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test "$(grep -h 'sidebar peek closed' out/logs/app-swipe-narrow-logs/* | wc -l)" -ge 2
           test -s "$S/8-peek.png"

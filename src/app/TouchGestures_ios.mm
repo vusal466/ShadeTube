@@ -4,7 +4,10 @@
 //   back       a swipe to the right that starts at the window's left edge (32 pt; from there a pan up to ~60 degrees off
 //              the horizontal counts, Touch_uikit.mm): a chevron in a disc follows the finger
 //              (BackHint); past kBackDistance (a light haptic marks it) or flicked, the lift goes back: Now Playing
-//              closes, else the router's Back. A short / slow swipe changes nothing.
+//              closes, else the router's Back. A short / slow swipe changes nothing. On a page (not the sidebar, not Now
+//              Playing) a swipe to the right from anywhere does the same once its first move scrolled nothing under the
+//              finger (TouchSwipe::unclaimed): in landscape the window's edge is the sidebar's, so a thumb on a playlist
+//              swipes there. A shelf of cards keeps its own sideways pan (HomeWidgets.cpp).
 //   sidebar    wide window: a swipe on the sidebar resizes it under the finger like its edge (Shell::dragSidebar: narrower
 //              than 150 DIPs snaps into the rail, from the rail past 160 DIPs it expands); a flick to the left collapses,
 //              to the right expands. Narrow window (portrait): the rail stays; a swipe to the right on it opens the full
@@ -97,6 +100,7 @@ struct State {
     float startW = 0;
     float sheetH = 1;   // the window's height when a Now Playing swipe began
     bool armed = false;
+    bool fromPage = false;   // the back swipe began on the page (TouchSwipe::unclaimed), not at the window's edge
 };
 
 State& state() {
@@ -155,6 +159,16 @@ bool onSwipe(const ui::Window::TouchSwipe& s) {
     case Phase::Begin: {
         g.kind = Kind::None;
         if (sh.connectMode()) return false;
+        if (s.unclaimed) {   // a pan on the page that scrolled nothing sideways: only the back swipe takes it
+            const bool onSidebar = sh.sidebar()->visible() && sh.sidebar()->rect().contains(s.start);
+            if (dx <= 0 || sh.sidebarPeek() || sh.nowPlaying() || onSidebar || !canGoBack(sh)) return false;
+            g.kind = Kind::Back;
+            g.fromPage = true;
+            g.armed = false;
+            g.hint->setRect(sh.rect());
+            g.hint->track(dx / kBackDistance, s.at.y);
+            return true;
+        }
         if (sh.sidebarPeek()) {   // the open peek: a swipe to the left anywhere closes it
             if (dx >= 0) return false;
             g.kind = Kind::Peek;
@@ -162,6 +176,7 @@ bool onSwipe(const ui::Window::TouchSwipe& s) {
         }
         if (s.fromLeftEdge && dx > 0 && canGoBack(sh)) {
             g.kind = Kind::Back;
+            g.fromPage = false;
             g.armed = false;
             g.hint->setRect(sh.rect());
             g.hint->track(0, s.at.y);
@@ -204,7 +219,10 @@ bool onSwipe(const ui::Window::TouchSwipe& s) {
         switch (g.kind) {
         case Kind::Back:
             g.hint->hide();
-            if (end && (dx >= kBackDistance || (s.velocityX > kBackFlick && dx > kBackMinFlick))) goBack(sh);
+            if (end && (dx >= kBackDistance || (s.velocityX > kBackFlick && dx > kBackMinFlick))) {
+                if (g.fromPage) ST_LOG_INFO("ui", "swipe: back from the page ({:.0f} DIPs)", dx);
+                goBack(sh);
+            }
             break;
         case Kind::Resize:
             if (end && s.velocityX < -kSideFlick && !sh.sidebarCollapsed()) sh.setSidebarCollapsed(true);

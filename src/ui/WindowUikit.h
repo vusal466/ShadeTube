@@ -57,7 +57,7 @@ struct Access {
     // fling), applied 1:1 by ScrollPhysics (ui::touchScrollPixels(), ScrollPhysics.h); false: notches (trackpad).
     // Ctrl + wheel is offered to Window::onCtrlWheel first when `keys` has kKeyControl and wy != 0. Returns false for no
     // widget taking it.
-    static void wheel(Window& w, Point p, float wy, float wx, uintptr_t keys, bool directPixels);
+    static bool wheel(Window& w, Point p, float wy, float wx, uintptr_t keys, bool directPixels);
     // A key press / release: dispatchKey, then, if no widget took it, the control characters (Back, Return, Esc, Ctrl+A..Z)
     // as WM_CHAR would; `repeat` for auto-repeat. Returns true when it was taken (the caller must not also type it).
     static bool keyDown(Window& w, const KeyEvent& e);

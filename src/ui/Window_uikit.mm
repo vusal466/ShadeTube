@@ -689,28 +689,35 @@ struct WindowGtkAccess {
     }
 
     // A wheel turn at window point p (DIPs) for the widgets under it, innermost first (WM_MOUSEWHEEL's walk).
-    static void wheel(Window& w, Point p, float wy, float wx, uintptr_t keys) {
+    static bool wheel(Window& w, Point p, float wy, float wx, uintptr_t keys) {
+        bool taken = false;
         for (Widget* t = w.hitTest(p); t; t = t->parent_) {
-            if (t->enabled_ && t->onWheel(wy, wx, w.makeEvent(t, p, MouseButton::Middle, keys))) break;
+            if (t->enabled_ && t->onWheel(wy, wx, w.makeEvent(t, p, MouseButton::Middle, keys))) {
+                taken = true;
+                break;
+            }
         }
         w.invalidate();
+        return taken;
     }
 
-    static void wheelInput(Window& w, Point p, float wy, float wx, uintptr_t keys, bool directPixels) {
+    static bool wheelInput(Window& w, Point p, float wy, float wx, uintptr_t keys, bool directPixels) {
         noteKeys(keys);
         w.setOccluded(false);
         if (wy != 0 && (keys & uikit::kKeyControl) && w.onCtrlWheel && w.onCtrlWheel(wy)) {
             w.invalidate();
             kick(w);
-            return;
+            return true;
         }
+        bool taken = false;
         if (directPixels) {
             ScopedTouchScrollPixels direct;   // wy / wx are DIPs of finger movement
-            wheel(w, p, wy, wx, keys);
+            taken = wheel(w, p, wy, wx, keys);
         } else {
-            wheel(w, p, wy, wx, keys);
+            taken = wheel(w, p, wy, wx, keys);
         }
         kick(w);
+        return taken;
     }
 
     static gboolean holdFired(gpointer data) {
@@ -864,8 +871,10 @@ bool Access::hasCapture(const Window& w) { return WindowGtkAccess::hasCapture(w)
 bool Access::holdTaken(const Window& w) { return w.holdTaken(); }
 Widget* Access::captureWidget(const Window& w) { return WindowGtkAccess::captureWidget(w); }
 
-void Access::wheel(Window& w, Point p, float wy, float wx, uintptr_t keys, bool directPixels) {
-    guarded("wheel handler", [&] { WindowGtkAccess::wheelInput(w, p, wy, wx, keys, directPixels); });
+bool Access::wheel(Window& w, Point p, float wy, float wx, uintptr_t keys, bool directPixels) {
+    bool taken = false;
+    guarded("wheel handler", [&] { taken = WindowGtkAccess::wheelInput(w, p, wy, wx, keys, directPixels); });
+    return taken;
 }
 
 bool Access::keyDown(Window& w, const KeyEvent& e) {

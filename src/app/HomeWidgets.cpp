@@ -608,6 +608,9 @@ public:
         offset_.setBounds(0, maxScroll());
         const bool moved = offset_.wheel(notches, 120.f, viewW * 0.9f);
         invalidate();
+#if defined(ST_IOS) && ST_IOS
+        if (dx != 0) return true;   // a finger's sideways pan stays the shelf's at either end: never the page's back swipe
+#endif
         return moved;
     }
 
