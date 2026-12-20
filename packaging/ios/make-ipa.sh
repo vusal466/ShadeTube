@@ -5,8 +5,10 @@
 #   make-ipa.sh <executable> <out.ipa> [version] [build number]
 #
 # Result: Payload/Electra.app (Info.plist, the compiled asset catalog with the icon, the CA bundle and fontconfig
-# file of assets/ios) zipped as an .ipa. It is NOT signed: Sideloadly / AltStore sign it with the user's Apple ID when
-# they install it. ST_ADHOC=1 signs ad hoc (a simulator run needs a signature on a bundle).
+# file of assets/ios) zipped as an .ipa. With ElectraWidgets.appex beside the executable (src/app/CMakeLists.txt builds
+# it) the widget extension goes into PlugIns/ and both are signed ad hoc with Electra.entitlements (their App Group), so
+# that Sideloadly / AltStore, which sign it with the user's Apple ID when they install it, carry the group over. Without
+# it the bundle is not signed; ST_ADHOC=1 signs it ad hoc all the same (a simulator run needs a signature on a bundle).
 set -eu
 
 die() { echo "make-ipa.sh: $*" >&2; exit 1; }
@@ -42,7 +44,22 @@ plutil -lint "$APP/Info.plist" >/dev/null
 
 cp "$ROOT/assets/ios/cacert.pem" "$ROOT/assets/ios/fonts.conf" "$APP/"
 
-[ "${ST_ADHOC:-}" != 1 ] || codesign --force --sign - "$APP"
+APPEX_SRC="$(dirname "$EXE")/ElectraWidgets.appex"
+ENTITLEMENTS="$HERE/Electra.entitlements"
+if [ -f "$APPEX_SRC/ElectraWidgets" ]; then
+    APPEX="$APP/PlugIns/ElectraWidgets.appex"
+    mkdir -p "$APPEX"
+    cp "$APPEX_SRC/ElectraWidgets" "$APPEX/ElectraWidgets"
+    chmod 755 "$APPEX/ElectraWidgets"
+    sed -e "s|@BUNDLE_ID@|$BUNDLE_ID|g" -e "s|@VERSION@|$VERSION|g" -e "s|@BUILD@|$BUILD|g" \
+        "$HERE/widgets/Info.plist.in" >"$APPEX/Info.plist"
+    plutil -lint "$APPEX/Info.plist" >/dev/null
+    codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APPEX"
+    codesign --force --sign - --entitlements "$ENTITLEMENTS" "$APP"
+    echo "make-ipa.sh: with the widget extension (PlugIns/ElectraWidgets.appex)"
+elif [ "${ST_ADHOC:-}" = 1 ]; then
+    codesign --force --sign - "$APP"
+fi
 
 rm -f "$OUT"
 mkdir -p "$(dirname "$OUT")"

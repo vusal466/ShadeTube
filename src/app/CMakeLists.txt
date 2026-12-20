@@ -277,7 +277,7 @@ elseif(ST_IOS)
         message(FATAL_ERROR "The iOS app needs st_video (ST_IOS_video ON): video mode is part of it")
     endif()
     set_target_properties(ShadeTube PROPERTIES SOURCES "${_st_app_sources}")
-    set(_st_ios_objcxx main_ios.mm AppLifecycle_ios.mm LoginWindow_ios.mm LocalFolders_ios.mm NetworkWatch_ios.mm Smtc_ios.mm SystemOpen_ios.mm AudioFocus_ios.mm TouchDemo_ios.mm TouchGestures_ios.mm)
+    set(_st_ios_objcxx main_ios.mm AppLifecycle_ios.mm LoginWindow_ios.mm LocalFolders_ios.mm NetworkWatch_ios.mm Smtc_ios.mm SystemOpen_ios.mm AudioFocus_ios.mm TouchDemo_ios.mm TouchGestures_ios.mm WidgetBridge_ios.mm)
     target_sources(ShadeTube PRIVATE
         ${_st_ios_objcxx}
         Instance.h Instance_ios.cpp             # always the only instance; the scene delegate forwards links / commands
@@ -286,6 +286,7 @@ elseif(ST_IOS)
         SocketCompat_linux.h                    # Winsock names over POSIX sockets
         SongNotifier_ios.cpp                    # no song notification (the lock screen shows Now Playing)
         Tray_ios.cpp                            # no tray
+        WidgetBridge_ios.h                      # the Home Screen widgets' data (packaging/ios/widgets)
         WebSocketClient_linux.cpp WebSocketClient_linux.h   # RFC 6455 client (the MQTT broker of "Birlikte dinle")
         WinShell_linux.cpp)
     set_source_files_properties(${_st_ios_objcxx} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
@@ -304,6 +305,47 @@ elseif(ST_IOS)
         "-framework AudioToolbox" "-framework UniformTypeIdentifiers")
     # Not "shadetube": the product is Electra (docs/ipad/PLAN.md D1); packaging/ios/make-ipa.sh packs bin/Electra.
     set_target_properties(ShadeTube PROPERTIES OUTPUT_NAME Electra)
+
+    # The Home Screen widgets (docs/DEVELOPMENT.md 3.96 "Widgets"). Swift, compiled with swiftc outside CMake's languages:
+    # WidgetReload_ios.swift (WidgetCenter has no Objective-C API) as an object linked into Electra, and the widget
+    # extension packaging/ios/widgets as bin/ElectraWidgets.appex/ElectraWidgets, which make-ipa.sh packs into PlugIns/.
+    if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+        set(_st_swift_sdk iphonesimulator)
+        set(_st_swift_target arm64-apple-ios17.0-simulator)
+    else()
+        set(_st_swift_sdk iphoneos)
+        set(_st_swift_target arm64-apple-ios17.0)
+    endif()
+    execute_process(COMMAND xcrun --sdk ${_st_swift_sdk} --show-sdk-path OUTPUT_VARIABLE _st_swift_sdk_path
+        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND xcrun --sdk ${_st_swift_sdk} --find swiftc OUTPUT_VARIABLE _st_swiftc
+        OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    get_filename_component(_st_swift_toolchain "${_st_swiftc}" DIRECTORY)   # .../usr/bin
+    get_filename_component(_st_swift_toolchain "${_st_swift_toolchain}" DIRECTORY)   # .../usr
+    set(_st_swift_flags -sdk ${_st_swift_sdk_path} -target ${_st_swift_target} -O)
+    set(_st_reload_obj ${CMAKE_CURRENT_BINARY_DIR}/WidgetReload_ios.o)
+    add_custom_command(OUTPUT ${_st_reload_obj}
+        COMMAND ${_st_swiftc} ${_st_swift_flags} -parse-as-library -module-name ElectraWidgetReload
+            -c ${CMAKE_CURRENT_SOURCE_DIR}/WidgetReload_ios.swift -o ${_st_reload_obj}
+        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/WidgetReload_ios.swift
+        COMMENT "swiftc WidgetReload_ios.swift" VERBATIM)
+    set_source_files_properties(${_st_reload_obj} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+    target_sources(ShadeTube PRIVATE ${_st_reload_obj})
+    # The Swift runtime and overlays are the OS's (iOS 17): link against the SDK's stubs.
+    target_link_options(ShadeTube PRIVATE "-L${_st_swift_sdk_path}/usr/lib/swift"
+        "-L${_st_swift_toolchain}/lib/swift/${_st_swift_sdk}" "-Wl,-rpath,/usr/lib/swift")
+    target_link_libraries(ShadeTube PRIVATE "-framework WidgetKit" "-framework SwiftUI")
+
+    set(_st_widgets_dir ${PROJECT_SOURCE_DIR}/packaging/ios/widgets)
+    set(_st_widgets_src ${_st_widgets_dir}/WidgetData.swift ${_st_widgets_dir}/WidgetViews.swift ${_st_widgets_dir}/ElectraWidgets.swift)
+    set(_st_appex ${CMAKE_BINARY_DIR}/bin/ElectraWidgets.appex)
+    add_custom_command(OUTPUT ${_st_appex}/ElectraWidgets
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${_st_appex}
+        COMMAND ${_st_swiftc} ${_st_swift_flags} -parse-as-library -application-extension -module-name ElectraWidgets
+            ${_st_widgets_src} -o ${_st_appex}/ElectraWidgets
+        DEPENDS ${_st_widgets_src}
+        COMMENT "swiftc the widget extension (ElectraWidgets.appex)" VERBATIM)
+    add_custom_target(ElectraWidgets ALL DEPENDS ${_st_appex}/ElectraWidgets)
 else()
     # Linux (docs/DEVELOPMENT.md 3.86): the Windows-only sources out, their Linux counterparts in. GtkApplication +
     # GDBus (MPRIS, tray, notifications, single instance), WebKitGTK 6.0 (the Spotify login window), librsvg (the

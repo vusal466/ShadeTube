@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The app and its widget extension share widget/ in this App Group (make-ipa.sh signs both ad hoc with it; Sideloadly /
+     AltStore register it for the user's Apple ID, possibly under another name: WidgetData.swift, WidgetBridge_ios.mm). -->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.application-groups</key>
+    <array><string>group.az.electra.ipad</string></array>
+</dict>
+</plist>

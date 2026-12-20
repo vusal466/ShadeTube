@@ -10,9 +10,11 @@
 // shared flag so none runs after destruction. The blocks hold that flag by value: a block captures a C++ reference as a
 // reference, and the one in init() is a local that is gone when init() returns (the crash in DEVELOPMENT.md 3.88).
 // The cover: fetched once per URL on a worker (http::getLimited), handed to Now Playing as an MPMediaItemArtwork.
-// Volume, Raise, Quit and OpenUri have no Now Playing counterpart.
+// Volume, Raise, Quit and OpenUri have no Now Playing counterpart. What it shows goes to the Home Screen widgets too
+// (WidgetBridge_ios.h), the cover's bytes with it.
 #if defined(ST_IOS) && ST_IOS
 #include "app/Smtc.h"
+#include "app/WidgetBridge_ios.h"
 
 #include "audio/AudioSession_ios.h"
 #include "core/Async.h"
@@ -60,6 +62,7 @@ struct Smtc::Impl {
     // What Now Playing shows.
     std::string trackKey;
     std::string title, artist, album;
+    std::string videoId;                  // the widgets' recent songs play it again
     bool playing = false;
     int64_t position = 0, positionAt = 0, duration = 0;
     std::string coverFor;                 // the cover URL `artwork` belongs to
@@ -78,6 +81,16 @@ struct Smtc::Impl {
         MPNowPlayingInfoCenter* center = [MPNowPlayingInfoCenter defaultCenter];
         center.nowPlayingInfo = info;
         center.playbackState = playing ? MPNowPlayingPlaybackStatePlaying : MPNowPlayingPlaybackStatePaused;
+
+        widgets::NowPlaying w;
+        w.title = title;
+        w.artist = artist;
+        w.videoId = videoId;
+        w.coverUrl = coverFor;
+        w.playing = playing;
+        w.positionMs = position + (playing ? nowMs() - positionAt : 0);
+        w.durationMs = duration;
+        widgets::update(w);
     }
 };
 
@@ -171,6 +184,7 @@ void Smtc::setTrack(const catalog::Track& t) {
     d.title = t.name;
     d.artist = artist;
     d.album = t.album.name;
+    d.videoId = t.videoId;
     if (newTrack) {
         d.position = 0;
         d.positionAt = nowMs();
@@ -205,6 +219,7 @@ void Smtc::setTrack(const catalog::Track& t) {
             }
             UIImage* image = [UIImage imageWithData:[NSData dataWithBytes:r->data() length:r->size()]];
             if (!image) return;
+            widgets::setCover(cover, *r);
             d.artwork = [[MPMediaItemArtwork alloc] initWithBoundsSize:image.size
                                                         requestHandler:^UIImage*(CGSize) { return image; }];
             d.publish();
@@ -248,6 +263,7 @@ void Smtc::clear() {
     d.coverFor.clear();
     d.artwork = nil;
     d.playing = false;
+    widgets::clear();
     MPNowPlayingInfoCenter* center = [MPNowPlayingInfoCenter defaultCenter];
     center.nowPlayingInfo = nil;
     center.playbackState = MPNowPlayingPlaybackStateStopped;

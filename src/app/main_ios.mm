@@ -24,6 +24,7 @@
 #include "app/Instance.h"
 #include "app/ProxySettings.h"
 #include "app/ThemeStudio.h"
+#include "app/WidgetBridge_ios.h"
 #include "app/WinShell.h"
 #include "core/CrashHandler.h"
 #include "core/Dispatcher.h"
@@ -317,6 +318,7 @@ void startApp() {
     NSString* text = url.isFileURL ? url.path : url.absoluteString;
     if (text.length == 0) return NO;
     try {
+        if (!url.isFileURL && st::app::widgets::openLink(text.UTF8String)) return YES;   // a Home Screen widget's tap
         st::app::instance::deliverOpenLink(st::toWide(std::string(text.UTF8String)));
     } catch (const std::exception& e) {
         ST_LOG_ERROR("app", "open url: {}", e.what());

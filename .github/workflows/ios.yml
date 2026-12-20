@@ -479,6 +479,44 @@ jobs:
           SIMCTL_CHILD_SHADETUBE_AUDIO_BACKEND=null tools/ios/sim.sh spawn "$PWD/build/ios-iphonesimulator-debug/tests/ios/audio_out/audio_out" 2>&1 | tee out/logs/audio_out_null.txt || true
           tools/ios/sim.sh spawn "$PWD/build/ios-iphonesimulator-debug/tests/ios/audio_out/audio_out" 2>&1 | tee out/logs/audio_out_coreaudio.txt || true
           grep -q '^audio_out: ok' out/logs/audio_out_null.txt
+      - name: Home Screen widgets (the song in the App Group, the extension installed, the widget views rendered)
+        if: always()
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          S="$PWD/out/screens/widgets"
+          mkdir -p "$S" out/logs
+          SEED="$RUNNER_TEMP/electra-widgets"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          status=0
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra \
+            --preview --route home --play "Rick Astley - Never Gonna Give You Up" --screenshot 25000 "$S/app.png" \
+            2>&1 | tee out/logs/app-widgets.txt || status=$?
+          mkdir -p out/logs/app-widgets-logs
+          cp -R "$SEED"/logs/. out/logs/app-widgets-logs/ 2>/dev/null || true
+          grep -h 'widgets' out/logs/app-widgets-logs/* | head -20 || true
+          test "$status" -eq 0
+          # What the app wrote for the widget: the song, its cover.
+          GROUP=$(xcrun simctl get_app_container booted az.electra.ipad group.az.electra.ipad)
+          echo "App Group container: $GROUP"
+          ls -la "$GROUP/widget" "$GROUP/widget/covers" || true
+          cat "$GROUP/widget/state.json"; echo
+          grep -q 'Never Gonna Give You Up' "$GROUP/widget/state.json"
+          ls "$GROUP/widget/covers" | grep -q '\.jpg$'
+          # The extension inside the installed app, signed with the App Group.
+          APPDIR=$(xcrun simctl get_app_container booted az.electra.ipad app)
+          ls -la "$APPDIR/PlugIns/ElectraWidgets.appex"
+          codesign -d --entitlements - "$APPDIR" 2>&1 | tee out/logs/app-entitlements.txt | grep -q 'group.az.electra.ipad'
+          codesign -d --entitlements - "$APPDIR/PlugIns/ElectraWidgets.appex" 2>&1 | grep -q 'group.az.electra.ipad'
+          xcrun simctl spawn booted pluginkit -mAvvv -p com.apple.widgetkit-extension 2>&1 | grep -B2 -A6 'az.electra' ||
+            echo "pluginkit: az.electra not listed"
+          # The views, made-up states and the app's own.
+          xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios17.0-simulator -parse-as-library -O \
+            packaging/ios/widgets/WidgetData.swift packaging/ios/widgets/WidgetViews.swift tools/ios/widget_preview.swift \
+            -o build/widget_preview
+          tools/ios/sim.sh spawn "$PWD/build/widget_preview" "$S" "$GROUP/widget" | tee out/logs/widget_preview.txt
+          grep -q '^widget_preview: ok' out/logs/widget_preview.txt
       - name: Sign-in sheet test (WKWebView against a fake local page; run inside the simulator)
         if: always()
         run: |
@@ -522,6 +560,8 @@ jobs:
           mkdir -p out/ipa
           packaging/ios/make-ipa.sh build/ios-iphoneos-release/bin/Electra out/ipa/Electra.ipa 0.1.0 "${{ github.run_number }}"
           ls -la out/ipa/Electra.ipa
+          unzip -l out/ipa/Electra.ipa | grep 'PlugIns/ElectraWidgets.appex/'
+          unzip -l out/ipa/Electra.ipa | grep -q 'Payload/Electra.app/PlugIns/ElectraWidgets.appex/ElectraWidgets$'
       - uses: actions/upload-artifact@v4
         with:
           name: Electra-ipa
