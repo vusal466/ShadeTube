@@ -514,6 +514,17 @@ jobs:
           codesign -d --entitlements - "$APPDIR/PlugIns/ElectraWidgets.appex" 2>&1 | grep -q 'group.az.electra.ipad'
           xcrun simctl spawn "$UDID" pluginkit -mAvvv -p com.apple.widgetkit-extension 2>&1 | grep -B2 -A6 'az.electra' ||
             echo "pluginkit: az.electra not listed"
+          # Linked as an app extension: its entry point is NSExtensionMain, not Swift's main.
+          nm -m "$APPDIR/PlugIns/ElectraWidgets.appex/ElectraWidgets" | grep '_NSExtensionMain'
+          otool -l "$APPDIR/PlugIns/ElectraWidgets.appex/ElectraWidgets" | grep -A3 LC_MAIN
+          # chronod asked the extension for its widgets when the app came to the front: it must have answered.
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact \
+            --predicate 'process == "chronod" AND eventMessage CONTAINS "az.electra.ipad.widgets"' \
+            > out/logs/widgets-chronod.txt 2>&1 || true
+          grep -E 'getAllDescriptors|descriptors for|Connection to extension' out/logs/widgets-chronod.txt | tail -n 20 || true
+          if grep -q 'getAllDescriptors` error result' out/logs/widgets-chronod.txt; then
+            echo "chronod could not get the widgets from the extension"; exit 1
+          fi
           # The views, made-up states and the app's own.
           xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios17.0-simulator -parse-as-library -O \
             packaging/ios/widgets/WidgetData.swift packaging/ios/widgets/WidgetViews.swift tools/ios/widget_preview.swift \
