@@ -6572,6 +6572,7 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   it to the right when it did not start on the sidebar, Now Playing is closed and the router can go back (logged
   "swipe: back from the page"). On iPadOS a shelf (`HomeWidgets.cpp`) keeps a sideways pan at either end, so the back
   swipe never starts on one.
+- **Home Screen widgets** (`packaging/ios/widgets/*.swift`, `WidgetBridge_ios.mm`, `WidgetReload_ios.swift`): a WidgetKit extension `ElectraWidgets.appex` (SwiftUI, built by swiftc in `src/app/CMakeLists.txt`, packed into `PlugIns/` by `make-ipa.sh`, signed with `Electra.entitlements`). `Smtc_ios.mm` feeds `widgets::update` / `setCover` / `clear`; the bridge writes `widget/state.json` (song, playing, position at a time, duration, cover file, link, 8 recent songs) and 360 px JPEG covers into the App Group container, then calls `WidgetCenter.reloadAllTimelines` through `st_widgets_reload` at most once a second. The group id is read from `embedded.mobileprovision` (sideloading tools rename it), else `group.az.electra.ipad`. Links: `electra://widget/nowplaying`, `electra://widget/play?v=<videoId>`, handled in `main_ios.mm`'s `openURL`. The extension's timeline ends at the song's end + 2 s or 30 min. CI renders the views with `tools/ios/widget_preview.swift`. No buttons yet: they need App Intents.
 
 ## 4. Coding conventions
 
