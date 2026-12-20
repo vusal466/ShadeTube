@@ -55,7 +55,8 @@ namespace {
 
 constexpr double kPxPerNotch = 60;          // trackpad scrolling in wheel notches (Window_gtk.cpp)
 constexpr float kSlopPt = 10;                // movement that ends a tap / a long press (view points)
-constexpr float kEdgePt = 20;                // a swipe that starts this close to the left side is an edge swipe
+constexpr float kEdgePt = 32;                // a swipe that starts this close to the left side is an edge swipe (a thumb
+                                             // coming off the bezel lands 10-30 pt in)
 constexpr double kLongPressMs = 450;         // press and hold -> context menu
 constexpr double kTwoFingerTapMs = 500;      // both fingers up within this of the first finger's touch
 constexpr double kVelocityWindowMs = 100;    // pan samples that make the fling velocity
@@ -149,6 +150,8 @@ struct Impl {
     Mods mods;
     bool horizontal = false;       // the locked pan axis
     Point panLast;
+    Point panAt;                   // where the pan went down: its wheel goes there for the whole pan (and its fling), so
+                                   // a finger drifting off the list it scrolls does not hand the scroll to its neighbour
     std::vector<Sample> samples;
     Fling fling;
     // Injected taps: our own double-tap count (a real UITouch has tapCount)
@@ -297,11 +300,22 @@ struct Impl {
             if (Access::hasCapture(win)) Access::cancelPress(win);
             sys::setButtons(0);
             mode = Mode::Panning;
-            horizontal = std::abs(p.x - f->start.x) > std::abs(p.y - f->start.y);
+            const float adx = std::abs(p.x - f->start.x), ady = std::abs(p.y - f->start.y);
+            horizontal = adx > ady;
+            // From the left edge a pan to the right is offered as the back swipe up to ~60 degrees off the horizontal: a
+            // thumb coming off the bezel rarely moves straight. Declined, it locks vertical as it would have.
+            const bool edgeBias = !horizontal && f->start.x <= edge() && p.x > f->start.x && adx * 2 >= ady;
+            if (edgeBias) horizontal = true;
             panLast = p;
+            panAt = f->start;
+            bool taken = offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f);
+            if (!taken && edgeBias) {
+                horizontal = false;
+                taken = offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f);
+            }
             samples.clear();
             samples.push_back({ms, axisPos(p)});
-            if (offerSwipe(Window::TouchSwipe::Phase::Begin, f->start, p, 0.f)) {
+            if (taken) {
                 mode = Mode::Swiping;
                 // The touch-down too: a swipe that locked on its last move (a late frame) still has a velocity.
                 if (f->startMs < ms) samples.insert(samples.begin(), {f->startMs, axisPos(f->start)});
@@ -330,13 +344,14 @@ struct Impl {
     }
 
     float axisPos(Point p) const { return horizontal ? p.x : p.y; }
+    float edge() const { return kEdgePt / zoom(); }   // DIPs
 
     void pan(Point p, double ms) {
         const float d = axisPos(p) - axisPos(panLast);
         panLast = p;
         samples.push_back({ms, axisPos(p)});
         while (samples.size() > 2 && samples.front().ms < ms - 300) samples.erase(samples.begin());
-        if (d != 0) sendPixels(p, d, horizontal, mods.keys);
+        if (d != 0) sendPixels(panAt, d, horizontal, mods.keys);
     }
 
     // `d`: the finger's movement along the pan axis in DIPs (down / right = +).
@@ -384,7 +399,7 @@ struct Impl {
             if (!primary) break;
             if (!cancelled) {
                 pan(p, ms);
-                startFling(p, ms);
+                startFling(panAt, ms);
             }
             mode = Mode::Done;
             break;
@@ -432,7 +447,7 @@ struct Impl {
         s.at = at;
         s.vertical = !horizontal;
         (horizontal ? s.velocityX : s.velocityY) = velocity;
-        s.fromLeftEdge = start.x <= kEdgePt / zoom();
+        s.fromLeftEdge = start.x <= edge();
         bool taken = false;
         guarded("swipe", [&] { taken = win.onTouchSwipe(s); });
         Access::requestFrame(win);

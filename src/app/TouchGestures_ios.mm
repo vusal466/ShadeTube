@@ -1,7 +1,8 @@
 // iPadOS swipe gestures (TouchGestures_ios.h), on Window::onTouchSwipe (uikit::TouchController offers every one-finger
 // pan that turns out horizontal before it scrolls anything):
 //
-//   back       a swipe to the right that starts at the window's left edge (20 pt): a chevron in a disc follows the finger
+//   back       a swipe to the right that starts at the window's left edge (32 pt; from there a pan up to ~60 degrees off
+//              the horizontal counts, Touch_uikit.mm): a chevron in a disc follows the finger
 //              (BackHint); past kBackDistance (a light haptic marks it) or flicked, the lift goes back: Now Playing
 //              closes, else the router's Back. A short / slow swipe changes nothing.
 //   sidebar    wide window: a swipe on the sidebar resizes it under the finger like its edge (Shell::dragSidebar: narrower
@@ -31,6 +32,7 @@
 #import <UIKit/UIKit.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace st::app::gestures {
 
@@ -165,6 +167,9 @@ bool onSwipe(const ui::Window::TouchSwipe& s) {
             g.hint->track(0, s.at.y);
             return true;
         }
+        // Only the back swipe takes a pan the controller tilted toward it from the edge (more vertical than horizontal):
+        // declined, it scrolls.
+        if (std::abs(dy) > std::abs(dx)) return false;
         const bool onSidebar = !sh.nowPlaying() && sh.sidebar()->visible() && sh.sidebar()->rect().contains(s.start);
         if (!onSidebar) return false;
         if (sh.narrowLayout()) {
