@@ -46,7 +46,8 @@ int64_t nowMs() {
 
 std::string coverUrl(const catalog::Track& t) {
     const auto* img = catalog::pickImage(t.album.images, 480);
-    if (!img) return {};
+    // No album art (a song played from a video, a match not resolved yet): its video's thumbnail, as LinkOpener does.
+    if (!img) return t.videoId.size() == 11 ? "https://i.ytimg.com/vi/" + t.videoId + "/mqdefault.jpg" : std::string();
     const std::string& u = img->url;
     return u.rfind("https://", 0) == 0 || u.rfind("http://", 0) == 0 ? u : std::string{};
 }
