@@ -6560,6 +6560,11 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   `stacked stage: cover|tab`. The touch demo learnt `tapw Name#N` (the Nth match) and now stamps a pan's last move and
   lift with the pan's own end time; `Touch_uikit.mm` keeps the touch-down sample when a swipe locks and widens a
   velocity span under 8 ms. Landscape and desktop keep the two-column layout.
+- **Edge and pan fixes** (`Touch_uikit.mm`): the back swipe's edge is 32 pt (`kEdgePt`, `TouchSwipe::fromLeftEdge`); a
+  pan from it to the right is offered horizontal up to ~60 degrees off the horizontal (`adx * 2 >= ady`) and, declined,
+  offered again vertical; `TouchGestures_ios.mm` gives such a tilted pan only to the back swipe, never to the sidebar's
+  resize / peek. A pan's wheel (and its fling) goes to `panAt`, where the finger went down, not to its current point, so
+  the list under the touch-down keeps scrolling when the finger drifts onto a neighbour.
 
 ## 4. Coding conventions
 
