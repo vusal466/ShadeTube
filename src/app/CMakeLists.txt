@@ -341,8 +341,10 @@ elseif(ST_IOS)
     set(_st_appex ${CMAKE_BINARY_DIR}/bin/ElectraWidgets.appex)
     add_custom_command(OUTPUT ${_st_appex}/ElectraWidgets
         COMMAND ${CMAKE_COMMAND} -E make_directory ${_st_appex}
+        # Entry point NSExtensionMain, as Xcode links an app extension: started from Swift's main, WidgetKit runs as a
+        # plain program, and the extension quits before chronod gets its widgets (seen on an iPad, iPadOS 26).
         COMMAND ${_st_swiftc} ${_st_swift_flags} -parse-as-library -application-extension -module-name ElectraWidgets
-            ${_st_widgets_src} -o ${_st_appex}/ElectraWidgets
+            -Xlinker -e -Xlinker _NSExtensionMain ${_st_widgets_src} -o ${_st_appex}/ElectraWidgets
         DEPENDS ${_st_widgets_src}
         COMMENT "swiftc the widget extension (ElectraWidgets.appex)" VERBATIM)
     add_custom_target(ElectraWidgets ALL DEPENDS ${_st_appex}/ElectraWidgets)
