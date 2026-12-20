@@ -6565,6 +6565,13 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   offered again vertical; `TouchGestures_ios.mm` gives such a tilted pan only to the back swipe, never to the sidebar's
   resize / peek. A pan's wheel (and its fling) goes to `panAt`, where the finger went down, not to its current point, so
   the list under the touch-down keeps scrolling when the finger drifts onto a neighbour.
+- **Back from the page** (`Touch_uikit.mm`, `TouchGestures_ios.mm`): in landscape the window's left edge is the sidebar's,
+  so a thumb on a playlist swiped on the page and nothing happened. A horizontal pan `onTouchSwipe` declined at its Begin
+  probes on its first move (`probe`): `Access::wheel` now returns whether a widget took the wheel, and when nothing under
+  the finger scrolled sideways the pan is offered once more as a Begin with `TouchSwipe::unclaimed`; the back swipe takes
+  it to the right when it did not start on the sidebar, Now Playing is closed and the router can go back (logged
+  "swipe: back from the page"). On iPadOS a shelf (`HomeWidgets.cpp`) keeps a sideways pan at either end, so the back
+  swipe never starts on one.
 
 ## 4. Coding conventions
 
