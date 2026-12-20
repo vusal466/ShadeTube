@@ -178,7 +178,8 @@ void Smtc::setTrack(const catalog::Track& t) {
     if (!d.ready) return;
     const std::string artist = t.artistLine();
     const std::string key = t.id + "\x1f" + t.name + "\x1f" + artist;
-    if (key == d.trackKey) return;
+    // The same song again: only a cover that arrived since (a song starts before its album is resolved) changes anything.
+    if (key == d.trackKey && (coverUrl(t).empty() || coverUrl(t) == d.coverFor)) return;
     const bool newTrack = d.trackKey.empty() || key.substr(0, key.find('\x1f')) != d.trackKey.substr(0, d.trackKey.find('\x1f'));
     d.trackKey = key;
     d.title = t.name;

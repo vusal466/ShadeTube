@@ -498,18 +498,19 @@ jobs:
           grep -h 'widgets' out/logs/app-widgets-logs/* | head -20 || true
           test "$status" -eq 0
           # What the app wrote for the widget: the song, its cover.
-          GROUP=$(xcrun simctl get_app_container booted az.electra.ipad group.az.electra.ipad)
+          UDID=$(tools/ios/sim.sh boot)
+          GROUP=$(xcrun simctl get_app_container "$UDID" az.electra.ipad group.az.electra.ipad)
           echo "App Group container: $GROUP"
           ls -la "$GROUP/widget" "$GROUP/widget/covers" || true
           cat "$GROUP/widget/state.json"; echo
           grep -q 'Never Gonna Give You Up' "$GROUP/widget/state.json"
           ls "$GROUP/widget/covers" | grep -q '\.jpg$'
           # The extension inside the installed app, signed with the App Group.
-          APPDIR=$(xcrun simctl get_app_container booted az.electra.ipad app)
+          APPDIR=$(xcrun simctl get_app_container "$UDID" az.electra.ipad app)
           ls -la "$APPDIR/PlugIns/ElectraWidgets.appex"
           codesign -d --entitlements - "$APPDIR" 2>&1 | tee out/logs/app-entitlements.txt | grep -q 'group.az.electra.ipad'
           codesign -d --entitlements - "$APPDIR/PlugIns/ElectraWidgets.appex" 2>&1 | grep -q 'group.az.electra.ipad'
-          xcrun simctl spawn booted pluginkit -mAvvv -p com.apple.widgetkit-extension 2>&1 | grep -B2 -A6 'az.electra' ||
+          xcrun simctl spawn "$UDID" pluginkit -mAvvv -p com.apple.widgetkit-extension 2>&1 | grep -B2 -A6 'az.electra' ||
             echo "pluginkit: az.electra not listed"
           # The views, made-up states and the app's own.
           xcrun --sdk iphonesimulator swiftc -target arm64-apple-ios17.0-simulator -parse-as-library -O \
