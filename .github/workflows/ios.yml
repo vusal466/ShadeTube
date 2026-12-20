@@ -499,7 +499,9 @@ jobs:
           test "$status" -eq 0
           # What the app wrote for the widget: the song, its cover.
           UDID=$(tools/ios/sim.sh boot)
-          GROUP=$(xcrun simctl get_app_container "$UDID" az.electra.ipad group.az.electra.ipad)
+          # The container's path as the app logged it (simctl's get_app_container does not take this group's id).
+          GROUP=$(grep -h 'widgets  App Group ' out/logs/app-widgets-logs/* | tail -n 1 | sed -e 's/^.*App Group [^:]*: //' -e 's| (.*$||' -e 's|/widget$||')
+          xcrun simctl get_app_container "$UDID" az.electra.ipad groups || true
           echo "App Group container: $GROUP"
           ls -la "$GROUP/widget" "$GROUP/widget/covers" || true
           cat "$GROUP/widget/state.json"; echo
