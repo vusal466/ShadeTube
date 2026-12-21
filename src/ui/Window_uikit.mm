@@ -600,7 +600,7 @@ struct WindowGtkAccess {
             if (!t->enabled_) continue;
             MouseEvent e = w.makeEvent(t, p, b, keys);
             e.clicks = dbl ? 2 : 1;
-            if (b == MouseButton::Left && uikit::sys::touchFirst() && t->touchOnLift(e.pos)) {
+            if (b == MouseButton::Left && sys::touchFirst() && t->touchOnLift(e.pos)) {
                 handled = true;
                 w.capture_ = t;
                 t->pressed_ = true;
