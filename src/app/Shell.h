@@ -199,6 +199,7 @@ private:
     bool likedWas_ = false;       // of the same track plays the like feedback
 
 public:
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override;
     void onMouseMove(const ui::MouseEvent& e) override;
     void onMouseLeave() override;

@@ -429,6 +429,38 @@ jobs:
           test "$(grep -h 'stacked stage: cover' out/logs/app-sheet-logs/* | wc -l)" -ge 1
           test -s "$S/12-lyrics.png"; test -s "$S/14-cover-again.png"
 
+      - name: Podcast episodes (a swipe that starts on an episode scrolls the list and opens nothing; a tap opens the episode)
+        if: always()
+        timeout-minutes: 6
+        run: |
+          set -o pipefail
+          S="$PWD/out/screens/podcast"
+          mkdir -p "$S" out/logs
+          # A show's page: its episodes are one widget (EpisodeList) that opens the pressed row's notes in a dialog.
+          SEED="$RUNNER_TEMP/electra-podcast"
+          rm -rf "$SEED"; mkdir -p "$SEED"
+          printf '{"openCatalog":"ytmusic"}' > "$SEED/settings.json"
+          DEMO="24000:shot $S/1-show.png;300:tree EpisodeList;300:pan 516 1100 516 600;2500:tree EpisodeList"
+          DEMO="$DEMO;300:tree Dialog;300:shot $S/2-scrolled.png"
+          DEMO="$DEMO;500:tapw EpisodeList;1500:tree Dialog;300:shot $S/3-episode.png"
+          status=0
+          SIMCTL_CHILD_SHADETUBE_DATA_DIR="$SEED" SIMCTL_CHILD_SHADETUBE_TOUCH_DEMO="$DEMO" \
+            tools/ios/run-app.sh build/ios-iphonesimulator-debug/bin/Electra --preview \
+            --route "podcasts:feed:https://feeds.npr.org/510289/podcast.xml" --screenshot 38000 "$S/4-end.png" \
+            2>&1 | tee out/logs/app-podcast.txt || status=$?
+          mkdir -p out/logs/app-podcast-logs
+          cp -R "$SEED"/logs/. out/logs/app-podcast-logs/ 2>/dev/null || true
+          grep -h 'touch demo: \(pan\|tap\|tree\)' out/logs/app-podcast.txt || true
+          test "$status" -eq 0
+          grep -q 'touch demo: pan .*EpisodeList' out/logs/app-podcast.txt
+          # The list's top moved up by the pan (500 DIPs, plus its fling) ...
+          grep -h 'tree .*EpisodeList rect' out/logs/app-podcast.txt | sed 's/.*rect ([-0-9]*, \([-0-9]*\),.*/\1/' > out/logs/podcast-y.txt
+          test "$(wc -l < out/logs/podcast-y.txt)" -eq 2
+          test "$(( $(sed -n 1p out/logs/podcast-y.txt) - $(sed -n 2p out/logs/podcast-y.txt) ))" -ge 300
+          # ... no dialog came with it, and the tap opened one.
+          grep -h 'touch demo: tree Dialog:' out/logs/app-podcast.txt > out/logs/podcast-dialogs.txt
+          sed -n 1p out/logs/podcast-dialogs.txt | grep -q 'tree Dialog: 0 shown'
+          sed -n 2p out/logs/podcast-dialogs.txt | grep -q 'tree Dialog: [1-9]'
       - name: Microphone recognition (P10.4; the audio session switched to playAndRecord and back, a denied microphone)
         if: always()
         timeout-minutes: 8

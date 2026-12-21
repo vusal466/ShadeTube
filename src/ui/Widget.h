@@ -117,6 +117,13 @@ public:
     // that reorders): the move drags it instead of scrolling the content under it. Other widgets that took the press
     // are released without a click when a pan starts, and the pan scrolls. Ignored on the desktop.
     bool touchDrag = false;
+    // iPadOS: true for a widget (at `pos`, as MouseEvent::pos) whose onMouseDown acts at once (opens, plays, picks): a
+    // finger's press is then held back, and onMouseDown / onMouseUp run together when a tap lifts. A pan that starts
+    // there scrolls and does nothing else; a long press is the context menu. Never asked on the desktop.
+    virtual bool touchOnLift(Point pos) const {
+        (void)pos;
+        return false;
+    }
 #if defined(ST_IOS) && ST_IOS
     // iPadOS: a finger rested on this widget's press for the long-press time (uikit::TouchController). Return true to keep
     // the press: the finger's moves then reach onMouseMove as a mouse drag's would (songs dragged out of a table, a queue

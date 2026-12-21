@@ -60,6 +60,7 @@ public:
     Widget* hitTest(gfx::Point pos) override;
     void paint(Canvas& c) override;
     bool onWheel(float dy, float, const ui::MouseEvent& e) override;
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override;
     void onMouseMove(const ui::MouseEvent& e) override;
     void onMouseLeave() override;

@@ -149,6 +149,10 @@ struct Window::Gtk {
     bool pointerInside = false;
     Point pos{};                        // the pointer in window DIPs
     bool captured = false;              // a widget took a press (GTK's implicit grab)
+    // A finger's press on a Widget::touchOnLift widget (capture_), not told to it yet: pointerUp does.
+    bool lift = false;
+    Point liftPos{};
+    int liftClicks = 1;
     int viewPxW = 0, viewPxH = 0;       // the view's size in pixels and its display scale the last layout saw
     float viewScale = 0;
     bool homeHidden = false;            // the home indicator state last pushed to the root view controller
@@ -494,6 +498,11 @@ struct WindowGtkAccess {
 
     static bool hasCapture(const Window& w) { return w.capture_ != nullptr; }
     static Widget* captureWidget(const Window& w) { return w.capture_; }
+    static std::vector<Widget*> overlays(const Window& w) {
+        std::vector<Widget*> out;
+        for (const auto& o : w.overlays_) out.push_back(o.widget.get());
+        return out;
+    }
     static UIView* view(Window& w) { return w.gtk_->view; }
     static uikit::TouchController* touch(Window& w) { return w.gtk_->touch.get(); }
     static uikit::KeyboardController* keyboard(Window& w) { return w.gtk_->keyboard.get(); }
@@ -586,10 +595,21 @@ struct WindowGtkAccess {
         w.lost_ = {};
         if (w.focus_ && hit != w.focus_) w.setFocus(nullptr);
         bool handled = false;
+        g.lift = false;
         for (Widget* t = hit; t && !handled; t = t->parent_) {
             if (!t->enabled_) continue;
             MouseEvent e = w.makeEvent(t, p, b, keys);
             e.clicks = dbl ? 2 : 1;
+            if (b == MouseButton::Left && uikit::sys::touchFirst() && t->touchOnLift(e.pos)) {
+                handled = true;
+                w.capture_ = t;
+                t->pressed_ = true;
+                g.captured = true;
+                g.lift = true;
+                g.liftPos = p;
+                g.liftClicks = e.clicks;
+                break;
+            }
             w.pressing_ = t;
             const bool took = t->onMouseDown(e);
             const bool gone = !w.pressing_;
@@ -607,7 +627,7 @@ struct WindowGtkAccess {
             }
         }
         if (!handled && (b == MouseButton::Back || b == MouseButton::Forward) && w.onNavButton) w.onNavButton(b);
-        if (b == MouseButton::Left && !dbl && w.onHold && w.capture_ && !(keys & (uikit::kKeyControl | uikit::kKeyShift)) && !alt) {
+        if (b == MouseButton::Left && !dbl && !g.lift && w.onHold && w.capture_ && !(keys & (uikit::kKeyControl | uikit::kKeyShift)) && !alt) {
             w.hold_.delayMs = w.holdDelayMs;
             w.hold_.slop = w.holdSlop;
             w.hold_.press(p, frame::realNow());
@@ -650,7 +670,17 @@ struct WindowGtkAccess {
             w.capture_ = nullptr;
             t->pressed_ = false;
             g.captured = false;
-            t->onMouseUp(w.makeEvent(t, p, b, keys));
+            bool release = true;
+            if (std::exchange(g.lift, false)) {   // the tap's press, held back until now (Widget::touchOnLift)
+                MouseEvent e = w.makeEvent(t, g.liftPos, b, keys);
+                e.clicks = g.liftClicks;
+                w.pressing_ = t;
+                const bool took = t->onMouseDown(e);
+                release = took && w.pressing_;   // false: not taken, or the handler destroyed it
+                w.pressing_ = nullptr;
+                if (release && t->focusable && t->window() == &w) w.setFocus(t);
+            }
+            if (release) t->onMouseUp(w.makeEvent(t, p, b, keys));
             w.updateHover(w.hitTest(p));
         }
         w.invalidate();
@@ -661,6 +691,7 @@ struct WindowGtkAccess {
     static void captureLost(Window& w) {
         auto& g = *w.gtk_;
         g.captured = false;
+        g.lift = false;
         if (w.hold_.state() != HoldGesture::State::Idle) {
             const bool ended = w.hold_.taken(), owned = w.hold_.owned();
             w.hold_.cancel();
@@ -870,6 +901,7 @@ void Access::cancelPress(Window& w) {
 bool Access::hasCapture(const Window& w) { return WindowGtkAccess::hasCapture(w); }
 bool Access::holdTaken(const Window& w) { return w.holdTaken(); }
 Widget* Access::captureWidget(const Window& w) { return WindowGtkAccess::captureWidget(w); }
+std::vector<Widget*> Access::overlays(const Window& w) { return WindowGtkAccess::overlays(w); }
 
 bool Access::wheel(Window& w, Point p, float wy, float wx, uintptr_t keys, bool directPixels) {
     bool taken = false;

@@ -52,6 +52,8 @@ struct Access {
     static bool holdTaken(const Window& w);
     // The widget that captured the press (touch decides whether a pan may scroll: Widget::touchDrag, see Widget.h).
     static Widget* captureWidget(const Window& w);
+    // The open overlays (menus, dialogs), topmost last (the touch demo's "tree").
+    static std::vector<Widget*> overlays(const Window& w);
     // The widgets under p, innermost first, offered the wheel (Window_gtk.cpp's wheel). `wy`: + = away from the user
     // (content moves toward its start). `directPixels` = true: wy / wx are DIPs of finger movement (touch pan or its
     // fling), applied 1:1 by ScrollPhysics (ui::touchScrollPixels(), ScrollPhysics.h); false: notches (trackpad).

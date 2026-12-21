@@ -1077,6 +1077,7 @@ public:
         const Rect r = rect();
         badge::draw(c, r.x, r.cy(), text_, accent_ ? badge::Tone::Accent : badge::Tone::Neutral, warn_ ? "warning" : "");
     }
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         if (e.button != ui::MouseButton::Left) return false;
         if (auto fn = onClick) fn();

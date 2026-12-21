@@ -136,6 +136,7 @@ public:
     std::function<void(bool list)> onChange;
     void setList(bool list);
     void paint(Canvas& c) override;
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override;
     void onMouseMove(const ui::MouseEvent& e) override;
     void onMouseLeave() override;

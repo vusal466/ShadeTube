@@ -504,6 +504,7 @@ public:
     }
     void follow() { manualUntil_ = 0; }
 
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         if (e.button != ui::MouseButton::Left) return false;
         const int i = rowAt(e.pos);

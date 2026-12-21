@@ -1482,10 +1482,14 @@ LPCWSTR TrackTable::cursor() const {
     }
 }
 
+// The column header, or its sticky copy.
+bool TrackTable::onHeader(gfx::Point pos) const {
+    return opts_.showHeader && ((pos.y >= rect().y && pos.y < rect().y + kHeaderH) ||
+                                (stickyY_ >= 0 && pos.y >= stickyY_ && pos.y < stickyY_ + kHeaderH));
+}
+
 bool TrackTable::onMouseDown(const ui::MouseEvent& e) {
-    const bool onHeader = opts_.showHeader && ((e.pos.y >= rect().y && e.pos.y < rect().y + kHeaderH) ||
-                                              (stickyY_ >= 0 && e.pos.y >= stickyY_ && e.pos.y < stickyY_ + kHeaderH));
-    if (onHeader) {
+    if (onHeader(e.pos)) {
         if (e.button == ui::MouseButton::Left) headerClick(e.pos.x);
         else if (e.button == ui::MouseButton::Right) showColumnsMenu(e.windowPos);
         return e.button == ui::MouseButton::Left;

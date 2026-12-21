@@ -405,6 +405,7 @@ public:
         hoverPart_ = Part::None;
         invalidate();
     }
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         const int row = rowAt(e.pos.y);
         if (row < 0) return false;

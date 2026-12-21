@@ -294,6 +294,8 @@ public:
 
     float preferredHeight(float width) override;
     void paint(Canvas& c) override;
+    // The column header sorts on the press; the rows hold a finger's press back themselves (onMouseUp replays the tap).
+    bool touchOnLift(gfx::Point pos) const override { return onHeader(pos); }
     bool onMouseDown(const ui::MouseEvent& e) override;
     void onMouseUp(const ui::MouseEvent& e) override;
     void onMouseMove(const ui::MouseEvent& e) override;
@@ -409,6 +411,7 @@ private:
         int64_t countN = -1;
         bool made = false;
     } hdr_;
+    bool onHeader(gfx::Point pos) const;
     float stickyY_ = -1;             // local y of the sticky header copy at the last paint (-1: not stuck)
     std::vector<int> reorderRows_;   // tracks_ indices this table's own drag moves (empty: it can't reorder)
     int dropAt_ = -1;                // insertion line while its own rows are dragged over it

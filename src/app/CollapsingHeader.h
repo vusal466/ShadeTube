@@ -153,6 +153,7 @@ public:
     void paint(Canvas& c) override;
     Widget* hitTest(gfx::Point p) override;
     bool onWheel(float dy, float dx, const ui::MouseEvent& e) override;
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override;
     void onMouseUp(const ui::MouseEvent& e) override;
     void onMouseMove(const ui::MouseEvent& e) override;

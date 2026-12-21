@@ -340,6 +340,8 @@ void perform(State& s, const std::string& text) {
         in >> name;
         std::vector<Widget*> found;
         collect(s.window->root(), name, window, found);
+        for (Widget* o : ui::uikit::Access::overlays(*s.window)) collect(o, name, window, found);
+        std::printf("touch demo: tree %s: %zu shown\n", name.c_str(), found.size());
         for (Widget* w : found) {
             const Rect r = w->toWindow(w->rect()), v = visiblePart(w, window);
             std::printf("touch demo: tree %s rect (%.0f, %.0f, %.0f x %.0f) visible (%.0f, %.0f, %.0f x %.0f)\n",

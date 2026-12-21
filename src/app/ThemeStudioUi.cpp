@@ -350,6 +350,7 @@ public:
     LPCWSTR cursor() const override { return IDC_HAND; }
     float preferredHeight(float) override { return size_ + 12; }
     float naturalWidth() const { return static_cast<float>(colors_.size()) * (size_ + 10); }
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         for (size_t i = 0; i < colors_.size(); ++i)
             if (swatch(i).inset(-3).contains(e.pos)) {
@@ -407,6 +408,7 @@ public:
         pick(cursor_);
         return true;
     }
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         for (int i = 0; i < 6; ++i)
             if (swatch(i).inset(-3).contains(e.pos)) {
@@ -531,6 +533,7 @@ public:
         activate(cursor_);
         return true;
     }
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         const int i = tileAt(e.pos);
         if (i < 0) return false;
@@ -787,6 +790,7 @@ public:
         pick(cursor_);
         return true;
     }
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         if (e.button != ui::MouseButton::Left) return false;
         const int i = static_cast<int>((e.pos.y - rect().y) / kRowH);
@@ -921,6 +925,7 @@ private:
             e_->select(k_);
             return true;
         }
+        bool touchOnLift(gfx::Point) const override { return true; }
         bool onMouseDown(const ui::MouseEvent& e) override {
             if (e.button != ui::MouseButton::Left) return false;
             e_->select(k_);

@@ -136,6 +136,7 @@ public:
         for (auto& t : texts_) w += std::ceil(t.measure().w) + 24;
         return w;
     }
+    bool touchOnLift(gfx::Point) const override { return true; }
     bool onMouseDown(const ui::MouseEvent& e) override {
         const int i = segmentAt(e.pos.x);
         if (i < 0) return false;
