@@ -60,6 +60,7 @@ constexpr float kSlopPt = 10;                // movement that ends a tap / a lon
 constexpr float kEdgePt = 32;                // a swipe that starts this close to the left side is an edge swipe (a thumb
                                              // coming off the bezel lands 10-30 pt in)
 constexpr double kLongPressMs = 450;         // press and hold -> context menu
+constexpr double kLateMs = 60;               // a long-press timer this late waits as long again for queued events
 constexpr double kTwoFingerTapMs = 500;      // both fingers up within this of the first finger's touch
 constexpr double kVelocityWindowMs = 100;    // pan samples that make the fling velocity
 constexpr double kFlingStart = 50;           // DIP/s: slower lifts do not fling
@@ -142,6 +143,8 @@ struct Impl {
     UIHoverGestureRecognizer* hover = nil;
     UIPanGestureRecognizer* scrollPan = nil;
     NSTimer* longTimer = nil;
+    double longDue = 0;            // when longTimer should fire (frame::realNow())
+    int lateFires = 0;             // how often it fired late for this press
 
     // Finger gesture
     Mode mode = Mode::Idle;
@@ -200,10 +203,16 @@ struct Impl {
     }
 
     void startLongPress() {
-        cancelLongPress();
+        lateFires = 0;
         // The window's own hold (song preview) fires at holdDelayMs; ours must come after it to see holdTaken().
         double ms = kLongPressMs;
         if (win.onHold) ms = std::max(ms, win.holdDelayMs + 50);
+        armLongPress(ms);
+    }
+
+    void armLongPress(double ms) {
+        cancelLongPress();
+        longDue = frame::realNow() + ms;
         Impl* self = this;
         NSTimer* t = [NSTimer timerWithTimeInterval:ms / 1000.0
                                             repeats:NO
@@ -217,6 +226,13 @@ struct Impl {
     void longPressFired() {
         longTimer = nil;
         if (mode != Mode::Pressed || fingers.empty()) return;
+        // The main thread was busy past the due time: a lift from that time may still wait in the run loop (its timers go
+        // first), and a short tap would open the menu instead of clicking. Let the queued events in before deciding.
+        if (frame::realNow() - longDue > kLateMs && lateFires < 3) {
+            ++lateFires;
+            armLongPress(kLateMs);
+            return;
+        }
         if (Access::holdTaken(win)) {   // Window::onHold took the gesture: the press and hold owns it until the lift
             mode = Mode::Hold;
             return;
@@ -230,7 +246,11 @@ struct Impl {
             Access::requestFrame(win);
             return;
         }
-        if (Access::hasCapture(win)) Access::cancelPress(win);   // a release outside, no click
+        if (hasTouchDrag()) {   // a finger resting on a slider or a knob: it still has it
+            mode = Mode::Dragging;
+            return;
+        }
+        if (Access::hasCapture(win)) Access::cancelPress(win);   // no click
         sys::setButtons(0);
         mode = Mode::Done;
         rightClick(p, mods.keys);

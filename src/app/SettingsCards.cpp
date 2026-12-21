@@ -43,6 +43,7 @@ public:
         press_.to(1, 80);
         return true;
     }
+    void onPressCancel() override { press_.to(0, 160); }
     void onMouseUp(const ui::MouseEvent& e) override {
         press_.to(0, 160);
         if (e.button == ui::MouseButton::Left && rect().contains(e.pos)) card_->requestToggle();

@@ -390,6 +390,11 @@ std::optional<PreviewHit> LibraryView::previewAt(gfx::Point windowPos, bool keyb
     return PreviewHit{std::move(*target), toWindow(mode_ == Mode::Grid ? artRect(d) : cellRect(d))};
 }
 
+void LibraryView::onPressCancel() {
+    pressA_.to(0, ui::motion::microMs(160));
+    playPressA_.to(0, ui::motion::microMs(160));
+}
+
 void LibraryView::onMouseUp(const ui::MouseEvent& e) {
     pressA_.to(0, ui::motion::microMs(160));
     playPressA_.to(0, ui::motion::microMs(160));

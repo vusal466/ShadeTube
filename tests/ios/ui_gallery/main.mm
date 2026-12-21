@@ -405,6 +405,39 @@ void buildScript() {
         shot("tap-counter");
     });
 
+    // a short tap while the main thread is busy past the long-press time: its lift comes late, and it is still a tap
+    // (run 50732984485: the dialog's button took it for a press and hold)
+    add("tap the counter while the app is busy", [ph = 0](double) mutable -> Next {
+        if (ph == 0) {
+            ph = 1;
+            const Point p = mid(winRect(g.gallery->counterButton()));
+            inj(TouchPhase::Began, p);
+            Dispatcher::postDelayed(std::chrono::milliseconds(70), [p] { inj(TouchPhase::Ended, p); });
+            usleep(700000);
+            return wait(500);
+        }
+        check(g.gallery->clicks() == 3, fmt("a tap during a 0.7 s stall counts: %d (want 3)", g.gallery->clicks()));
+        return go(100);
+    });
+    // press and hold: no click, and the button does not stay drawn pressed; a slider stays with the finger
+    add("press and hold on the counter button", [ph = 0, p = Point{}](double) mutable -> Next {
+        Button* b = g.gallery->counterButton();
+        if (ph == 0) {
+            p = mid(winRect(b));
+            inj(TouchPhase::Began, p);
+            ph = 1;
+            return wait(900);
+        }
+        if (ph == 1) {
+            inj(TouchPhase::Ended, p);
+            ph = 2;
+            return wait(500);
+        }
+        check(g.gallery->clicks() == 3, fmt("a press and hold is not a click: %d (want 3)", g.gallery->clicks()));
+        check(!b->drawnPressed(), "the button is not left drawn pressed");
+        return go(100);
+    });
+
     // (b) a swipe on the list, several Moved samples, a lift while the finger still moves; then the fling
     add("swipe-scroll the list", [ph = 0, before = 0.f, lift = 0.f, v1 = 0.f, v2 = 0.f, taps0 = 0, a = Point{}, b = Point{}](double) mutable -> Next {
         constexpr int kMoves = 12;
@@ -564,6 +597,30 @@ void buildScript() {
         check(!s->dragging(), "the drag ended with the lift");
         check(g.gallery->list()->scrollY() == listBefore, "the list did not scroll during the drag");
         shot("slider");
+        return go(100);
+    });
+    // a finger that rests on the slider past the long-press time still has it: it moves on, and the lift ends the drag
+    add("hold the slider, then drag it", [ph = 0, r = Rect{}](double) mutable -> Next {
+        Slider* s = g.gallery->slider();
+        if (ph == 0) {
+            r = winRect(s);
+            inj(TouchPhase::Began, {r.x + r.w * 0.3f, r.cy()});
+            ph = 1;
+            return wait(900);
+        }
+        if (ph == 1) {
+            check(s->dragging(), "the resting finger still has the slider");
+            inj(TouchPhase::Moved, {r.x + r.w * 0.5f, r.cy()});
+            ph = 2;
+            return wait(60);
+        }
+        if (ph == 2) {
+            inj(TouchPhase::Ended, {r.x + r.w * 0.5f, r.cy()});
+            ph = 3;
+            return wait(300);
+        }
+        check(!s->dragging() && std::abs(s->value() - 0.5f) < 0.03f,
+              fmt("the slider went with the finger after the hold: %.2f (want 0.50)", s->value()));
         return go(100);
     });
 

@@ -691,7 +691,7 @@ struct WindowGtkAccess {
     static void captureLost(Window& w) {
         auto& g = *w.gtk_;
         g.captured = false;
-        g.lift = false;
+        const bool told = !std::exchange(g.lift, false);   // onMouseDown ran (not held back for the lift)
         if (w.hold_.state() != HoldGesture::State::Idle) {
             const bool ended = w.hold_.taken(), owned = w.hold_.owned();
             w.hold_.cancel();
@@ -707,9 +707,10 @@ struct WindowGtkAccess {
                 fn();
             }
         }
-        if (w.capture_) {
-            w.capture_->pressed_ = false;
+        if (Widget* t = w.capture_) {
             w.capture_ = nullptr;
+            t->pressed_ = false;
+            if (told) t->onPressCancel();
         }
         w.invalidate();
     }

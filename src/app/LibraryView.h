@@ -63,6 +63,7 @@ public:
     void paint(Canvas& c) override;
     bool onMouseDown(const ui::MouseEvent& e) override;
     void onMouseUp(const ui::MouseEvent& e) override;
+    void onPressCancel() override;
     void onMouseMove(const ui::MouseEvent& e) override;
     void onMouseLeave() override;
     LPCWSTR cursor() const override { return hot_ >= 0 ? IDC_HAND : IDC_ARROW; }

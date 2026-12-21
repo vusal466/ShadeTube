@@ -115,7 +115,8 @@ public:
     bool isDragRegion = false;         // title-bar: empty areas that move the window
     // iPadOS: a press on this widget keeps the touch when the finger moves (sliders, the seek bar, a splitter, a list
     // that reorders): the move drags it instead of scrolling the content under it. Other widgets that took the press
-    // are released without a click when a pan starts, and the pan scrolls. Ignored on the desktop.
+    // are released without a click when a pan starts, and the pan scrolls. A finger that rests on it goes on dragging it
+    // (no context menu). Ignored on the desktop.
     bool touchDrag = false;
     // iPadOS: true for a widget (at `pos`, as MouseEvent::pos) whose onMouseDown acts at once (opens, plays, picks): a
     // finger's press is then held back, and onMouseDown / onMouseUp run together when a tap lifts. A pan that starts
@@ -124,6 +125,9 @@ public:
         (void)pos;
         return false;
     }
+    // iPadOS: the press onMouseDown took ended without a click (a pan, a long press, the system took the touch): no
+    // onMouseUp follows. A widget that draws itself pressed goes back here. Never called on the desktop.
+    virtual void onPressCancel() {}
 #if defined(ST_IOS) && ST_IOS
     // iPadOS: a finger rested on this widget's press for the long-press time (uikit::TouchController). Return true to keep
     // the press: the finger's moves then reach onMouseMove as a mouse drag's would (songs dragged out of a table, a queue

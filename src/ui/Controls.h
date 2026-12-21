@@ -95,6 +95,8 @@ public:
     void paint(Canvas& c) override;
     bool onMouseDown(const MouseEvent& e) override;
     void onMouseUp(const MouseEvent& e) override;
+    void onPressCancel() override { press_.to(0, motion::microMs(160), Ease::Decelerate); }
+    bool drawnPressed() const { return press_.value() > 0.01f; }   // the pressed look, whoever left it (ui_gallery)
     void onMouseEnter() override;
     void onMouseLeave() override;
     LPCWSTR cursor() const override;
@@ -170,6 +172,7 @@ public:
     void paint(Canvas& c) override;
     bool onMouseDown(const MouseEvent& e) override;
     void onMouseUp(const MouseEvent& e) override;
+    void onPressCancel() override { press_.to(0, motion::microMs(motion::medium), Ease::Spring); }
     void onMouseEnter() override { hover_.to(1, motion::microMs(motion::fast)); }
     void onMouseLeave() override { hover_.to(0, motion::microMs(motion::fast)); }
     LPCWSTR cursor() const override { return IDC_HAND; }
@@ -197,6 +200,7 @@ public:
     void paint(Canvas& c) override;
     bool onMouseDown(const MouseEvent& e) override;
     void onMouseUp(const MouseEvent& e) override;
+    void onPressCancel() override { press_.to(0, motion::microMs(160), Ease::Decelerate); }
     void onMouseEnter() override { hover_.to(1, motion::microMs(motion::fast)); }
     void onMouseLeave() override { hover_.to(0, motion::microMs(motion::fast)); }
     LPCWSTR cursor() const override { return IDC_HAND; }
@@ -271,6 +275,7 @@ public:
     bool onMouseDown(const MouseEvent& e) override;
     void onMouseMove(const MouseEvent& e) override;
     void onMouseUp(const MouseEvent& e) override;
+    void onPressCancel() override;   // the drag ends where it was before the press (nothing is committed)
     void onMouseEnter() override { hover_.to(1, motion::microMs(motion::fast)); }
     void onMouseLeave() override { hover_.to(0, motion::microMs(motion::fast)); }
     bool onWheel(float dy, float, const MouseEvent&) override;
@@ -314,6 +319,7 @@ public:
     bool onMouseDown(const MouseEvent& e) override;
     void onMouseMove(const MouseEvent& e) override;
     void onMouseUp(const MouseEvent&) override { drag_.to(0, motion::microMs(motion::normal)); }
+    void onPressCancel() override { drag_.to(0, motion::microMs(motion::normal)); }
     bool onWheel(float dy, float, const MouseEvent&) override;
     void onMouseEnter() override { hover_.to(1, motion::microMs(motion::normal)); }
     void onMouseLeave() override { hover_.to(0, motion::microMs(motion::normal)); }

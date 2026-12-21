@@ -915,6 +915,10 @@ public:
         invalidate();
         return true;
     }
+    void onPressCancel() override {
+        press_.to(0, ui::motion::microMs(160));
+        playPressA_.to(0, ui::motion::microMs(160));
+    }
     void onMouseUp(const ui::MouseEvent& e) override {
         press_.to(0, ui::motion::microMs(160));
         playPressA_.to(0, ui::motion::microMs(160));

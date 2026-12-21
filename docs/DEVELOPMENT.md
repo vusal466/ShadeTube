@@ -6579,6 +6579,13 @@ The iPad version (product name **Electra**, `az.electra.ipad`) is being ported f
   (`ui::sys::touchFirst`), never asked on the desktop. Used by the podcast and audiobook episode lists, the segmented
   controls, the `TrackTable` header, the player bar, Now Playing, the lyrics lists and the theme swatches. A new widget
   that acts in `onMouseDown` needs it; one that acts in `onMouseUp` does not. CI step "Podcast episodes".
+- **A press that ends without a click**: `Window_uikit.mm` `captureLost` (a pan, a long press, the system took the
+  touch) sends no `onMouseUp`, since many widgets act there; it calls `Widget::onPressCancel()`. Every widget that
+  draws itself pressed (`press_`) goes back there, or it stays drawn pressed. The desktop never calls it.
+- **Long press and a busy main thread** (`Touch_uikit.mm` `longPressFired`): run-loop timers go before queued touch
+  events, so after a stall the timer fired before the lift of a short tap, which opened the menu instead of clicking
+  (CI run 50732984485). A timer more than `kLateMs` late arms itself again, up to three times, so the lift arrives
+  first. On a `touchDrag` widget (slider, knob) a resting finger goes on dragging instead of opening a menu.
 - **Home Screen widgets** (`packaging/ios/widgets/*.swift`, `WidgetBridge_ios.mm`, `WidgetReload_ios.swift`): a WidgetKit extension `ElectraWidgets.appex` (SwiftUI, built by swiftc in `src/app/CMakeLists.txt`, packed into `PlugIns/` by `make-ipa.sh`, signed with `Electra.entitlements`). `Smtc_ios.mm` feeds `widgets::update` / `setCover` / `clear`; the bridge writes `widget/state.json` (song, playing, position at a time, duration, cover file, link, 8 recent songs) and 360 px JPEG covers into the App Group container, then calls `WidgetCenter.reloadAllTimelines` through `st_widgets_reload` at most once a second. The group id is read from `embedded.mobileprovision` (sideloading tools rename it), else `group.az.electra.ipad`. Links: `electra://widget/nowplaying`, `electra://widget/play?v=<videoId>`, handled in `main_ios.mm`'s `openURL`. The extension's timeline ends at the song's end + 2 s or 30 min. CI renders the views with `tools/ios/widget_preview.swift`. No buttons yet: they need App Intents. The extension is linked with `-e _NSExtensionMain`, as Xcode does: started from Swift's `main` it quit before chronod got its widgets, and the iPad's widget gallery did not list the app. iloader's "Import IPA" keeps the App Group when it re-signs; Sideloadly with a free Apple ID drops it.
 
 ## 4. Coding conventions

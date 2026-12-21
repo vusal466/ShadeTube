@@ -241,6 +241,12 @@ bool MediaCard::onMouseDown(const ui::MouseEvent& e) {
     return true;
 }
 
+void MediaCard::onPressCancel() {
+    press_.to(0, ui::motion::microMs(160));
+    playPressA_.to(0, ui::motion::microMs(160));
+    playPressed_ = false;
+}
+
 void MediaCard::onMouseUp(const ui::MouseEvent& e) {
     press_.to(0, ui::motion::microMs(160));
     playPressA_.to(0, ui::motion::microMs(160));

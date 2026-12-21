@@ -691,6 +691,11 @@ void Slider::onMouseUp(const MouseEvent& e) {
     invalidate();
 }
 
+void Slider::onPressCancel() {
+    dragging_ = false;
+    drag_.to(0, motion::microMs(160), Ease::Decelerate);
+}
+
 bool Slider::onWheel(float dy, float, const MouseEvent&) {
     if (look_ != Look::Volume) return false;
     if (touchScrollPixels()) return false;   // iPadOS: a finger pan scrolls the content, it does not turn a control
